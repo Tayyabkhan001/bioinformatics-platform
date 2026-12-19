@@ -1,0 +1,11 @@
+directory:
+  - .
+framework:
+  - terraform
+  - dockerfile
+  - github_actions
+  - secrets
+quiet: true
+compact: true
+skip-path:
+  - node_modules

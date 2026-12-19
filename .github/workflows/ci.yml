@@ -64,18 +64,5 @@ jobs:
           grep -q "unknown_gene_1.*NM_000518" hits.tsv
           grep -q "unknown_virus_2.*NC_045512" hits.tsv
 
-  terraform:
-    name: Terraform format and validate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.17.3
-      - run: terraform fmt -check -recursive infrastructure
-      - name: Validate
-        run: |
-          for folder in bootstrap main; do
-            terraform -chdir=infrastructure/$folder init -backend=false -input=false
-            terraform -chdir=infrastructure/$folder validate
-          done
+  infrastructure:
+    uses: ./.github/workflows/infrastructure.yml

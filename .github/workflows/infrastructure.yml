@@ -1,0 +1,57 @@
+name: Infrastructure checks
+
+# CI calls this on every push. It also runs by itself on master for the README badge.
+on:
+  workflow_call:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform validate and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - run: terraform fmt -check -recursive infrastructure
+      - name: Validate
+        run: |
+          for folder in bootstrap main; do
+            terraform -chdir=infrastructure/$folder init -backend=false -input=false
+            terraform -chdir=infrastructure/$folder validate
+          done
+      - name: Test the cost and security limits
+        run: terraform -chdir=infrastructure/main test
+
+  security:
+    name: Security scan (Checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet checkov==3.4.15
+      - name: Scan Terraform, Dockerfiles and workflows
+        run: |
+          if checkov --config-file .checkov.yaml -o json > scan.json; then ok=1; else ok=0; fi
+          python - <<'PY'
+          import json
+          reports = json.load(open("scan.json"))
+          reports = reports if isinstance(reports, list) else [reports]
+          failed = set()
+          for report in reports:
+              results = report.get("results", {})
+              print(report.get("check_type"), report.get("summary"))
+              for check in results.get("failed_checks", []):
+                  failed.add(f'{check["check_id"]} {check["check_name"]} [{check["resource"]}]')
+          if failed:
+              print("::error::Checkov: " + " | ".join(sorted(failed)))
+          PY
+          [ "$ok" = 1 ]
