@@ -1,0 +1,88 @@
+name: Deploy
+
+# Runs after CI passes on master, or by hand from the Actions tab.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+concurrency: deploy
+
+permissions:
+  contents: read
+  id-token: write # Lets GitHub ask AWS for a short-lived login
+
+env:
+  AWS_REGION: ap-southeast-2
+  PROJECT: bioplatform
+
+jobs:
+  deploy:
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Read the commit
+        run: echo "IMAGE_TAG=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+        with:
+          mask-password: "true"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Connect to the Terraform state
+        run: terraform -chdir=infrastructure/main init -input=false -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      - name: Build and push the analysis images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          for tool in fastqc blast; do
+            image="$REGISTRY/$PROJECT-$tool:$IMAGE_TAG"
+            docker build --provenance=false -t "$image" "containers/$tool"
+            docker push --quiet "$image"
+          done
+
+      - name: Apply Terraform
+        run: |
+          terraform -chdir=infrastructure/main apply -input=false -auto-approve -var "image_tag=$IMAGE_TAG"
+          for name in api_url site_url site_bucket distribution_id; do
+            echo "$name=$(terraform -chdir=infrastructure/main output -raw $name)" >> "$GITHUB_ENV"
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build and publish the website
+        working-directory: frontend
+        run: |
+          npm ci
+          REACT_APP_API_URL="$api_url" npm run build
+          aws s3 sync build "s3://$site_bucket" --delete --exclude index.html --cache-control "public,max-age=3600"
+          aws s3 cp build/index.html "s3://$site_bucket/index.html" --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "$distribution_id" --paths "/*" > /dev/null
+
+      - name: Check that the site and API answer
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "$api_url/health"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --output /dev/null "$site_url"
+          echo "Live at $site_url" >> "$GITHUB_STEP_SUMMARY"
