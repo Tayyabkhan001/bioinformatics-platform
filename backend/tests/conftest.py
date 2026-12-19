@@ -6,7 +6,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-for folder in ("backend/lambda", "containers/blast", "containers/fastqc"):
+for folder in ("backend/lambda", "containers/blast", "containers/fastqc", "containers/fastp", "containers/phylo"):
     sys.path.insert(0, str(ROOT / folder))
 
 os.environ.update({
@@ -24,6 +24,8 @@ os.environ.update({
     "JOB_QUEUE": "queue",
     "FASTQC_JOB_DEFINITION": "fastqc-def",
     "BLAST_JOB_DEFINITION": "blast-def",
+    "FASTP_JOB_DEFINITION": "fastp-def",
+    "PHYLO_JOB_DEFINITION": "phylo-def",
 })
 
 

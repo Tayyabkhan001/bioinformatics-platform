@@ -8,8 +8,16 @@ from botocore.exceptions import ClientError
 
 from common import COMPLETED, FAILED, QUEUED, REGION, RUNNING, emit_metric, jobs_table, now_iso
 
-JOB_NAME = re.compile(r"^(fastqc|blast)-([0-9a-f]{32})$")
+JOB_NAME = re.compile(r"^(fastqc|fastp|blast|phylo)-([0-9a-f]{32})$")
 EXIT_INVALID_INPUT = 65
+NOT_FASTQ = "The file is not valid FASTQ. Please check it and try again."
+INVALID_INPUT = {
+    "fastqc": NOT_FASTQ,
+    "fastp": NOT_FASTQ,
+    "blast": "The file is not valid nucleotide FASTA. Please check it and try again.",
+    "phylo": "A tree needs a nucleotide FASTA file with 3 to 50 sequences, each up to 35,000 bases "
+             "and 300,000 in total.",
+}
 
 
 def handler(event, _context):
@@ -71,8 +79,7 @@ def read_results(job_id):
 
 def explain_failure(detail, analysis_type):
     if (detail.get("container") or {}).get("exitCode") == EXIT_INVALID_INPUT:
-        wanted = "FASTQ" if analysis_type == "fastqc" else "nucleotide FASTA"
-        return f"The file is not valid {wanted}. Please check it and try again."
+        return INVALID_INPUT[analysis_type]
     if "timeout" in (detail.get("statusReason") or "").lower():
         return "The analysis took too long for this demo. Please try a smaller file."
     return "The analysis failed. Please try again or use one of the sample files."

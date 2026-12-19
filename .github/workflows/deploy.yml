@@ -59,11 +59,14 @@ jobs:
       - name: Connect to the Terraform state
         run: terraform -chdir=infrastructure/main init -input=false -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
 
+      - name: Create the image repositories
+        run: terraform -chdir=infrastructure/main apply -input=false -auto-approve -var "image_tag=$IMAGE_TAG" -target=aws_ecr_repository.analysis
+
       - name: Build and push the analysis images
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          for tool in fastqc blast; do
+          for tool in fastqc fastp blast phylo; do
             image="$REGISTRY/$PROJECT-$tool:$IMAGE_TAG"
             # Image tags cannot be overwritten, so a repeated deployment reuses the image.
             if aws ecr describe-images --repository-name "$PROJECT-$tool" --image-ids "imageTag=$IMAGE_TAG" > /dev/null 2>&1; then

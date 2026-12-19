@@ -78,3 +78,11 @@ def test_internal_errors_are_not_shown_to_visitors(table, monkeypatch):
     monkeypatch.setattr(api, "load_job", broken)
     status, body = call("GET /jobs/{jobId}", jobId=JOB_ID)
     assert status == 500 and "secret" not in body["error"]
+
+
+def test_new_tools_accept_their_file_types(table):
+    status, body = call("POST /jobs", {"fileName": "reads.fq.gz", "analysisType": "fastp"})
+    assert status == 201 and body["upload"]["fields"]["key"].endswith("/input.fastq.gz")
+    status, body = call("POST /jobs", {"fileName": "genes.fa", "analysisType": "phylo"})
+    assert status == 201 and body["upload"]["fields"]["key"].endswith("/input.fasta")
+    assert call("POST /jobs", {"fileName": "genes.fa", "analysisType": "fastp"})[0] == 400

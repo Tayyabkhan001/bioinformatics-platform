@@ -78,6 +78,8 @@ def test_success_saves_files_and_summary(table, monkeypatch, capsys):
 def test_failures_are_explained(table):
     status_updater.handler(batch_event("FAILED", container={"exitCode": 65}), None)
     assert "not valid nucleotide FASTA" in saved_values(table)[":errorMessage"]
+    status_updater.handler(batch_event("FAILED", container={"exitCode": 65}, jobName=f"phylo-{JOB_ID}"), None)
+    assert "3 to 50 sequences" in saved_values(table)[":errorMessage"]
     status_updater.handler(batch_event("FAILED", statusReason="Job attempt duration exceeded timeout"), None)
     assert "too long" in saved_values(table)[":errorMessage"]
 

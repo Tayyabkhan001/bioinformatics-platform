@@ -76,7 +76,7 @@ def create_upload_job(event):
     analysis_type = str(body.get("analysisType", "")).lower()
     file_name = clean_file_name(body.get("fileName"))
     if analysis_type not in EXTENSIONS:
-        raise ApiError("analysisType must be 'fastqc' or 'blast'.")
+        raise ApiError(f"analysisType must be one of: {', '.join(EXTENSIONS)}")
     if not file_name.lower().endswith(EXTENSIONS[analysis_type]):
         raise ApiError(f"This analysis accepts: {', '.join(EXTENSIONS[analysis_type])}")
 

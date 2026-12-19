@@ -27,6 +27,6 @@ resource "random_id" "suffix" {
 
 locals {
   boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-boundary"
-  analyses     = toset(["fastqc", "blast"])
+  analyses     = toset(["fastqc", "fastp", "blast", "phylo"])
   web_origins  = concat([for d in aws_cloudfront_distribution.site : "https://${d.domain_name}"], var.extra_web_origins)
 }

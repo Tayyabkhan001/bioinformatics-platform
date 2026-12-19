@@ -53,7 +53,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t fastqc containers/fastqc
       - run: docker build -t blast containers/blast
-      - name: Run both tools on the sample files
+      - run: docker build -t fastp containers/fastp
+      - run: docker build -t phylo containers/phylo
+      - name: Run FastQC and BLAST on the sample files
         run: |
           samples="$PWD/frontend/public/samples"
           docker run --rm -v "$samples:/samples:ro" --entrypoint sh fastqc -c \
@@ -63,6 +65,30 @@ jobs:
              blast_formatter -archive /tmp/r.asn -outfmt "6 qseqid sacc pident length evalue bitscore qcovs stitle"' | tee hits.tsv
           grep -q "unknown_gene_1.*NM_000518" hits.tsv
           grep -q "unknown_virus_2.*NC_045512" hits.tsv
+      - name: Run fastp and the tree on the sample files
+        run: |
+          samples="$PWD/frontend/public/samples"
+          docker run --rm -v "$samples:/samples:ro" --entrypoint python fastp /app/run_fastp.py /samples/sample_reads.fastq | tee trim.json
+          python3 - <<'PY'
+          import json
+          trim = json.load(open("trim.json"))
+          before, after = trim["before"], trim["after"]
+          assert after["reads"] > 0 and after["q30"] > before["q30"], (before, after)
+          print("::notice::fastp", before, after, trim["filtered"])
+          PY
+          docker run --rm -v "$samples:/samples:ro" --entrypoint python phylo /app/run_phylo.py /samples/sample_tree.fasta | tee tree.json
+          python3 - <<'PY'
+          import json
+          def leaves(node):
+              return [node["name"]] if "name" in node else [n for c in node["children"] for n in leaves(c)]
+          def groups(node):
+              return [set(leaves(node))] + [g for c in node.get("children", []) for g in groups(c)]
+          tree = json.load(open("tree.json"))
+          found = [sorted(name.split(" (")[0] for name in g) for g in groups(tree["tree"])]
+          print("::notice::tree", found)
+          assert len(leaves(tree["tree"])) == 8
+          assert any(len(g) == 2 and "SARS-CoV-2" in g and any("RaTG13" in n for n in g) for g in found), found
+          PY
 
   infrastructure:
     uses: ./.github/workflows/infrastructure.yml

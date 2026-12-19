@@ -14,11 +14,10 @@ locals {
     }
     dispatcher = {
       handler = "dispatcher.handler"
-      environment = {
-        JOB_QUEUE             = aws_batch_job_queue.main.arn
-        FASTQC_JOB_DEFINITION = aws_batch_job_definition.analysis["fastqc"].arn
-        BLAST_JOB_DEFINITION  = aws_batch_job_definition.analysis["blast"].arn
-      }
+      environment = merge(
+        { JOB_QUEUE = aws_batch_job_queue.main.arn },
+        { for name, d in aws_batch_job_definition.analysis : "${upper(name)}_JOB_DEFINITION" => d.arn },
+      )
     }
     status-updater = {
       handler     = "status_updater.handler"

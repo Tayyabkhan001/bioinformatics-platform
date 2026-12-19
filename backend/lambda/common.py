@@ -14,10 +14,9 @@ COMPLETED = "COMPLETED"
 FAILED = "FAILED"
 
 # Accepted file endings for each analysis, longest first so ".fastq.gz" wins over ".gz".
-EXTENSIONS = {
-    "fastqc": (".fastq.gz", ".fq.gz", ".fastq", ".fq"),
-    "blast": (".fasta", ".fna", ".fas", ".fa"),
-}
+FASTQ = (".fastq.gz", ".fq.gz", ".fastq", ".fq")
+FASTA = (".fasta", ".fna", ".fas", ".fa")
+EXTENSIONS = {"fastqc": FASTQ, "fastp": FASTQ, "blast": FASTA, "phylo": FASTA}
 
 
 def jobs_table():
@@ -30,7 +29,7 @@ def now_iso():
 
 def input_key(job_id, analysis_type, file_name):
     """Build the S3 key from safe parts only. The user's file name never becomes part of it."""
-    if analysis_type == "blast":
+    if EXTENSIONS[analysis_type] == FASTA:
         return f"uploads/{job_id}/input.fasta"
     suffix = ".fastq.gz" if file_name.lower().endswith(".gz") else ".fastq"
     return f"uploads/{job_id}/input{suffix}"
