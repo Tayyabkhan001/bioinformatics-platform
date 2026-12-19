@@ -65,6 +65,11 @@ jobs:
         run: |
           for tool in fastqc blast; do
             image="$REGISTRY/$PROJECT-$tool:$IMAGE_TAG"
+            # Image tags cannot be overwritten, so a repeated deployment reuses the image.
+            if aws ecr describe-images --repository-name "$PROJECT-$tool" --image-ids "imageTag=$IMAGE_TAG" > /dev/null 2>&1; then
+              echo "$tool image already exists"
+              continue
+            fi
             docker build --provenance=false -t "$image" "containers/$tool"
             docker push --quiet "$image"
           done
