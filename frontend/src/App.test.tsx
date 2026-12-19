@@ -1,9 +1,18 @@
-import React from 'react';
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { mapApiStatusToFrontend } from './services/api';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+describe('mapApiStatusToFrontend', () => {
+  test.each([
+    ['PENDING', 'pending'],
+    ['RUNNING', 'running'],
+    ['PROCESSING', 'running'],
+    ['SUCCEEDED', 'completed'],
+    ['COMPLETED', 'completed'],
+    ['FAILED', 'error'],
+  ])('maps %s to %s', (apiStatus, expected) => {
+    expect(mapApiStatusToFrontend(apiStatus)).toBe(expected);
+  });
+
+  test('unknown statuses fall back to pending', () => {
+    expect(mapApiStatusToFrontend('SOMETHING_NEW')).toBe('pending');
+  });
 });
