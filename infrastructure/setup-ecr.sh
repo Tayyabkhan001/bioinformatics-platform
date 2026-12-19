@@ -4,7 +4,7 @@ echo "🐳 Setting up ECR Repositories for Bioinformatics Tools..."
 echo "=========================================================="
 
 REGION="me-south-1"
-ACCOUNT_ID="480421269735"
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 
 # Create ECR repositories
 echo "📦 Creating ECR repositories..."

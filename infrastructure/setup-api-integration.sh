@@ -5,7 +5,8 @@ echo "========================================================"
 
 REGION="me-south-1"
 API_ID="bs1gcg6hs0"
-LAMBDA_ARN="arn:aws:lambda:me-south-1:480421269735:function:file-upload-handler"
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+LAMBDA_ARN="arn:aws:lambda:me-south-1:${ACCOUNT_ID}:function:file-upload-handler"
 
 echo "📋 API ID: $API_ID"
 echo "🔗 Lambda ARN: $LAMBDA_ARN"
@@ -233,7 +234,7 @@ aws lambda add-permission \
     --statement-id api-gateway-upload-$(date +%s) \
     --action lambda:InvokeFunction \
     --principal apigateway.amazonaws.com \
-    --source-arn "arn:aws:execute-api:${REGION}:480421269735:${API_ID}/*/POST/upload" \
+    --source-arn "arn:aws:execute-api:${REGION}:${ACCOUNT_ID}:${API_ID}/*/POST/upload" \
     --region $REGION
 
 aws lambda add-permission \
@@ -241,7 +242,7 @@ aws lambda add-permission \
     --statement-id api-gateway-jobs-$(date +%s) \
     --action lambda:InvokeFunction \
     --principal apigateway.amazonaws.com \
-    --source-arn "arn:aws:execute-api:${REGION}:480421269735:${API_ID}/*/GET/jobs/*" \
+    --source-arn "arn:aws:execute-api:${REGION}:${ACCOUNT_ID}:${API_ID}/*/GET/jobs/*" \
     --region $REGION
 
 echo "✅ Added Lambda permissions"

@@ -4,7 +4,7 @@ echo "⚡ Setting up AWS Batch for Bioinformatics Processing..."
 echo "========================================================"
 
 REGION="me-south-1"
-ACCOUNT_ID="480421269735"
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 
 # Create Compute Environment
 echo "🖥️ Creating Compute Environment..."
