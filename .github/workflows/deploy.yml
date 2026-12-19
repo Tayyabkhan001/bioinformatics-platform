@@ -76,7 +76,11 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          REACT_APP_API_URL="$api_url" npm run build
+          REACT_APP_JOBS_API_URL="$api_url" npm run build
+          if [ -z "$distribution_id" ]; then
+            echo "CloudFront is off, so Vercel serves the website"
+            exit 0
+          fi
           aws s3 sync build "s3://$site_bucket" --delete --exclude index.html --cache-control "public,max-age=3600"
           aws s3 cp build/index.html "s3://$site_bucket/index.html" --cache-control "no-cache"
           aws cloudfront create-invalidation --distribution-id "$distribution_id" --paths "/*" > /dev/null

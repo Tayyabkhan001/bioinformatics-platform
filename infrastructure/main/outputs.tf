@@ -1,5 +1,5 @@
 output "site_url" {
-  value = "https://${aws_cloudfront_distribution.site.domain_name}"
+  value = var.enable_cloudfront ? "https://${aws_cloudfront_distribution.site[0].domain_name}" : var.extra_web_origins[0]
 }
 
 output "api_url" {
@@ -11,5 +11,5 @@ output "site_bucket" {
 }
 
 output "distribution_id" {
-  value = aws_cloudfront_distribution.site.id
+  value = var.enable_cloudfront ? aws_cloudfront_distribution.site[0].id : ""
 }

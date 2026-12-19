@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!frontend/.env.production
 backend/config.json
 
 # Build artifacts

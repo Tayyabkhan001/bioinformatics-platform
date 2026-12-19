@@ -19,6 +19,12 @@ variable "extra_web_origins" {
   default     = ["https://bioinformatics-platform.vercel.app", "http://localhost:3000"]
 }
 
+variable "enable_cloudfront" {
+  description = "Turn on after AWS Support has verified the account for CloudFront. Until then Vercel serves the site."
+  type        = bool
+  default     = false
+}
+
 # --- Limits that keep a public demo cheap and safe ---
 
 variable "max_upload_mb" {

@@ -49,7 +49,7 @@ export const FILE_TYPES: Record<AnalysisType, string[]> = {
   blast: ['.fasta', '.fa', '.fas', '.fna'],
 };
 
-const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
+const API_URL = (process.env.REACT_APP_JOBS_API_URL || '').replace(/\/$/, '');
 export const isConfigured = API_URL !== '';
 const client = axios.create({ baseURL: API_URL, timeout: 30000 });
 

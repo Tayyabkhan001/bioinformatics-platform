@@ -7,6 +7,7 @@ resource "aws_cloudfront_origin_access_control" "site" {
 }
 
 resource "aws_cloudfront_distribution" "site" {
+  count               = var.enable_cloudfront ? 1 : 0
   comment             = "${var.project} website"
   enabled             = true
   is_ipv6_enabled     = true
@@ -38,6 +39,7 @@ resource "aws_cloudfront_distribution" "site" {
 }
 
 data "aws_iam_policy_document" "site" {
+  count = var.enable_cloudfront ? 1 : 0
   statement {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.this["site"].arn}/*"]
@@ -48,12 +50,13 @@ data "aws_iam_policy_document" "site" {
     condition {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
-      values   = [aws_cloudfront_distribution.site.arn]
+      values   = [aws_cloudfront_distribution.site[0].arn]
     }
   }
 }
 
 resource "aws_s3_bucket_policy" "site" {
+  count  = var.enable_cloudfront ? 1 : 0
   bucket = aws_s3_bucket.this["site"].id
-  policy = data.aws_iam_policy_document.site.json
+  policy = data.aws_iam_policy_document.site[0].json
 }
