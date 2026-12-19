@@ -65,7 +65,7 @@ jobs:
              blast_formatter -archive /tmp/r.asn -outfmt "6 qseqid sacc pident length evalue bitscore qcovs stitle"' | tee hits.tsv
           grep -q "unknown_gene_1.*NM_000518" hits.tsv
           grep -q "unknown_virus_2.*NC_045512" hits.tsv
-      - name: Run fastp and the tree on the sample files
+      - name: Run fastp on its sample file
         shell: bash # Also fails when a command before a pipe fails
         run: |
           samples="$PWD/frontend/public/samples"
@@ -77,6 +77,11 @@ jobs:
           print("::notice::fastp", before, after, trim["filtered"], trim["adapterTrimmedReads"])
           assert after["reads"] > 3000 and after["q30"] > before["q30"] and trim["adapterTrimmedReads"] > 400
           PY
+      - name: Build the sample tree
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          samples="$PWD/frontend/public/samples"
           docker run --rm -v "$samples:/samples:ro" --entrypoint python phylo /app/run_phylo.py /samples/sample_tree.fasta | tee tree.json
           python3 - <<'PY'
           import json
