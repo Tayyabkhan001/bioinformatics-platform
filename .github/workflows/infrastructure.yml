@@ -45,13 +45,13 @@ jobs:
           import json
           reports = json.load(open("scan.json"))
           reports = reports if isinstance(reports, list) else [reports]
-          failed = set()
+          failed = {}
           for report in reports:
               results = report.get("results", {})
               print(report.get("check_type"), report.get("summary"))
               for check in results.get("failed_checks", []):
-                  failed.add(f'{check["check_id"]} {check["check_name"]} [{check["resource"]}]')
+                  failed.setdefault(f'{check["check_id"]} {check["check_name"]}', set()).add(check["resource"])
           if failed:
-              print("::error::Checkov: " + " | ".join(sorted(failed)))
+              print("::error::Checkov: " + " | ".join(f"{k} [{min(v)}, {len(v)} in total]" for k, v in sorted(failed.items())))
           PY
           [ "$ok" = 1 ]

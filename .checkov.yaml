@@ -9,3 +9,27 @@ quiet: true
 compact: true
 skip-path:
   - node_modules
+# Checks we accept, with the reason. Everything else must pass.
+skip-check:
+  # Customer-managed KMS keys cost $1 a month each. AWS-managed encryption is on everywhere.
+  - CKV_AWS_119 # DynamoDB
+  - CKV_AWS_136 # ECR
+  - CKV_AWS_145 # S3
+  - CKV_AWS_158 # CloudWatch Logs
+  - CKV_AWS_173 # Lambda environment variables, which hold no secrets
+  # A Lambda function in a VPC would need a NAT Gateway to reach NCBI.
+  - CKV_AWS_117
+  # Demo files live for 7 days, so copies, access logs and extra events are not worth paying for.
+  - CKV_AWS_144 # Cross-region replication
+  - CKV_AWS_18 # S3 access logs
+  - CKV2_AWS_62 # S3 event notifications on buckets that do not need them
+  - CKV2_AWS_61 # The website bucket must not expire
+  # The account allows 10 concurrent Lambda runs in total, so none can be reserved.
+  - CKV_AWS_115
+  # Failed events mark the job as failed in DynamoDB and show on the dashboard.
+  - CKV_AWS_116
+  # CloudFront: no custom domain, and AWS WAF costs at least $5 a month.
+  - CKV2_AWS_42
+  - CKV2_AWS_47
+  # False alarm: the AWS managed security headers policy is attached by its ID.
+  - CKV2_AWS_32
