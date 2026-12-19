@@ -26,3 +26,4 @@ __pycache__/
 *.tfbackend
 *.tfplan
 infrastructure/main/build/
+STUDY-GUIDE.md
