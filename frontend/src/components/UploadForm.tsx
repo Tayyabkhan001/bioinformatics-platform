@@ -1,128 +1,132 @@
 import React, { useState } from 'react';
-import { bioinformaticsAPI } from '../services/api';
-import { Job } from '../App';
-import './UploadForm.css';
+import {
+  AnalysisType, checkFile, fetchFromNCBI, FILE_TYPES, isConfigured, Job, MAX_UPLOAD_MB, uploadFile,
+} from '../services/api';
 
-interface UploadFormProps {
-  onUpload: (file: File, analysisType: 'fastqc' | 'blast') => void;
-  onJobCreated: (job: Job) => void;   // ✅ REQUIRED
-  disabled?: boolean;
+const SAMPLES: Record<AnalysisType, string> = {
+  fastqc: 'sample_reads.fastq',
+  blast: 'sample_sequences.fasta',
+};
+
+interface Props {
+  onJobCreated: (job: Job) => void;
 }
 
-const UploadForm: React.FC<UploadFormProps> = ({ onUpload, onJobCreated, disabled }) => {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [analysisType, setAnalysisType] = useState<'fastqc' | 'blast'>('fastqc');
+const UploadForm: React.FC<Props> = ({ onJobCreated }) => {
+  const [analysisType, setAnalysisType] = useState<AnalysisType>('fastqc');
+  const [file, setFile] = useState<File | null>(null);
+  const [inputKey, setInputKey] = useState(0);
+  const [accession, setAccession] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  // NCBI fields
-  const [accessionId, setAccessionId] = useState('');
-  const [fetchAnalysisType, setFetchAnalysisType] = useState<'fastqc' | 'blast'>('blast');
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      setSelectedFile(event.target.files[0]);
-    }
-  };
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (selectedFile) {
-      onUpload(selectedFile, analysisType);
-    }
-  };
-
-  // 🔥 NCBI Fetch Handler
-  const handleFetchNCBI = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!accessionId.trim()) {
-      alert("Accession ID required");
-      return;
-    }
-
+  const run = async (start: () => Promise<Job>) => {
+    setBusy(true);
+    setError('');
     try {
-      const apiJob = await bioinformaticsAPI.fetchFromNCBI(accessionId, fetchAnalysisType);
-
-      const frontendJob: Job = {
-        id: apiJob.id,
-        type: apiJob.type,
-        status: apiJob.status,
-        filename: apiJob.filename,
-        createdAt: apiJob.createdAt ? new Date(apiJob.createdAt) : new Date(),
-        batchJobId: apiJob.batchJobId
-      };
-
-      onJobCreated(frontendJob);
-      setAccessionId('');
-    } catch (error) {
-      console.error("NCBI Fetch Error:", error);
-      alert("Failed to fetch from NCBI");
+      onJobCreated(await start());
+      setFile(null);
+      setInputKey(key => key + 1); // Clears the file picker
+      setAccession('');
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Something went wrong.');
+    } finally {
+      setBusy(false);
     }
   };
+
+  const submitFile = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!file) return;
+    const problem = checkFile(file, analysisType);
+    if (problem) setError(problem);
+    else run(() => uploadFile(file, analysisType));
+  };
+
+  const runSample = () =>
+    run(async () => {
+      const name = SAMPLES[analysisType];
+      const response = await fetch(`${process.env.PUBLIC_URL}/samples/${name}`);
+      if (!response.ok) throw new Error('The sample file could not be loaded.');
+      return uploadFile(new File([await response.blob()], name), analysisType);
+    });
+
+  const disabled = busy || !isConfigured;
 
   return (
-    <div className="upload-form">
-      <h2>Bioinformatics Analysis</h2>
-
-      <div className="input-modes">
-        {/* FILE UPLOAD */}
-        <div className="mode-section">
-          <h3>Upload File</h3>
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>Analysis Type:</label>
-              <select
-                value={analysisType}
-                onChange={(e) => setAnalysisType(e.target.value as 'fastqc' | 'blast')}
-              >
-                <option value="fastqc">FastQC (FASTQ)</option>
-                <option value="blast">BLAST (FASTA)</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label>Select File:</label>
-              <input
-                type="file"
-                onChange={handleFileChange}
-                accept={analysisType === 'fastqc' ? '.fastq,.fq' : '.fasta,.fa,.fas'}
-              />
-            </div>
-
-            <button type="submit" disabled={!selectedFile || disabled}>
-              {disabled ? "Processing..." : "Start Analysis"}
+    <section>
+      <h2>Start an analysis</h2>
+      {error && <p className="notice error" role="alert">{error}</p>}
+      <div className="panels">
+        <form className="panel" onSubmit={submitFile}>
+          <h3>Upload a file</h3>
+          <label htmlFor="analysis">Analysis</label>
+          <select
+            id="analysis"
+            value={analysisType}
+            onChange={event => {
+              setAnalysisType(event.target.value as AnalysisType);
+              setFile(null);
+              setInputKey(key => key + 1);
+              setError('');
+            }}
+          >
+            <option value="fastqc">FastQC: quality of FASTQ reads</option>
+            <option value="blast">BLAST: search a FASTA sequence</option>
+          </select>
+          <label htmlFor="file">File, up to {MAX_UPLOAD_MB} MB</label>
+          <input
+            key={inputKey}
+            id="file"
+            type="file"
+            accept={[...FILE_TYPES[analysisType], '.gz'].join(',')}
+            onChange={event => setFile(event.target.files?.[0] || null)}
+          />
+          <div className="actions">
+            <button type="submit" disabled={disabled || !file}>{busy ? 'Starting…' : 'Analyse file'}</button>
+            <button type="button" className="secondary" disabled={disabled} onClick={runSample}>
+              Use a sample file
             </button>
-          </form>
-        </div>
+          </div>
+        </form>
 
-        <div className="divider">OR</div>
-
-        {/* NCBI FETCH */}
-        <div className="mode-section">
+        <form
+          className="panel"
+          onSubmit={event => {
+            event.preventDefault();
+            run(() => fetchFromNCBI(accession));
+          }}
+        >
           <h3>Fetch from NCBI</h3>
-
-          <form onSubmit={handleFetchNCBI} className="ncbi-form">
-            <input
-              type="text"
-              placeholder="Accession ID (e.g., SRR123456)"
-              value={accessionId}
-              onChange={(e) => setAccessionId(e.target.value)}
-            />
-
-            <select
-              value={fetchAnalysisType}
-              onChange={(e) => setFetchAnalysisType(e.target.value as 'fastqc' | 'blast')}
-            >
-              <option value="blast">BLAST Analysis</option>
-              <option value="fastqc">FastQC Analysis</option>
-            </select>
-
-            <button type="submit" disabled={disabled}>
-              {disabled ? "Processing..." : "Fetch and Analyze"}
+          <label htmlFor="accession">Nucleotide accession</label>
+          <input
+            id="accession"
+            type="text"
+            placeholder="NM_000518.5"
+            value={accession}
+            onChange={event => setAccession(event.target.value)}
+          />
+          <p className="hint">
+            Downloads the real sequence from NCBI and runs BLAST on it. Try{' '}
+            {['NM_000518.5', 'MN908947.3'].map((example, index) => (
+              <React.Fragment key={example}>
+                {index > 0 && ' or '}
+                <button type="button" className="link" onClick={() => setAccession(example)}>{example}</button>
+              </React.Fragment>
+            ))}
+            .
+          </p>
+          <div className="actions">
+            <button type="submit" disabled={disabled || !accession.trim()}>
+              {busy ? 'Starting…' : 'Fetch and analyse'}
             </button>
-          </form>
-        </div>
+          </div>
+        </form>
       </div>
-    </div>
+      <p className="hint">
+        BLAST searches a small set of 14 reference sequences: viruses, bacterial 16S and human genes.
+      </p>
+    </section>
   );
 };
 

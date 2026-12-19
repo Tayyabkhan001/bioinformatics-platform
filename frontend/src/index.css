@@ -1,13 +1,70 @@
-body {
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+:root {
+  --ink: #17252a;
+  --muted: #5a6b70;
+  --line: #d8e0e1;
+  --surface: #ffffff;
+  --page: #f4f7f7;
+  --accent: #0b6e69;
+  --good: #1b7a43;
+  --warn: #8f5a00;
+  --bad: #b3261e;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 }
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.75rem; line-height: 1.2; }
+h2 { font-size: 1.25rem; margin: 2rem 0 0.75rem; }
+h3 { font-size: 1rem; overflow-wrap: anywhere; }
+
+.container { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0 1rem; }
+.site-header { background: #0d3b3e; color: #fff; padding: 1.75rem 0; }
+.site-header p { margin-top: 0.35rem; color: #d4e6e5; }
+.site-footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: 0.875rem; }
+a { color: var(--accent); }
+
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.panel, .job { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1.25rem; }
+.panel { display: flex; flex-direction: column; }
+.job { margin-bottom: 1rem; }
+.job-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.75rem; }
+
+label { font-size: 0.875rem; font-weight: 600; margin: 0.9rem 0 0.3rem; }
+select, input { width: 100%; font: inherit; padding: 0.5rem 0.6rem; border: 1px solid #aab8ba; border-radius: 6px; background: #fff; color: var(--ink); }
+
+button { font: inherit; font-weight: 600; padding: 0.5rem 1rem; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+button.secondary { background: #fff; color: var(--accent); }
+button.link { border: 0; padding: 0; background: none; color: var(--accent); text-decoration: underline; font-weight: 400; }
+button:hover:not(:disabled) { filter: brightness(0.93); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #e0a526; outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+
+.hint { color: var(--muted); font-size: 0.875rem; }
+.panel .hint, section > .hint { margin-top: 0.6rem; }
+.empty { color: var(--muted); border: 1px dashed #aab8ba; border-radius: 8px; padding: 1.5rem; }
+.notice { border-left: 4px solid var(--bad); background: #fdeeed; padding: 0.6rem 0.9rem; margin: 0.75rem 0; }
+
+.badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 4px; color: #fff; background: var(--muted); white-space: nowrap; }
+.badge.completed, .badge.pass { background: var(--good); }
+.badge.running { background: var(--accent); }
+.badge.warn { background: var(--warn); }
+.badge.error, .badge.fail { background: var(--bad); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0 0 1rem; }
+.stats dt { font-size: 0.8rem; color: var(--muted); }
+.stats dd { margin: 0; font-weight: 600; }
+.modules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 0.4rem 1rem; }
+.modules .badge { min-width: 3.2rem; text-align: center; }
+
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }

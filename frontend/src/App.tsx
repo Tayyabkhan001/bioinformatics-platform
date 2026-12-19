@@ -1,193 +1,102 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import JobCard from './components/JobCard';
 import UploadForm from './components/UploadForm';
-import JobDashboard from './components/JobDashboard';
-import { bioinformaticsAPI, adaptJob, mapApiStatusToFrontend } from './services/api';
-import './App.css';
+import { getJob, isConfigured, Job, mapApiStatusToFrontend } from './services/api';
 
-export interface Job {
-  id: string;
-  type: string;
-  status: 'pending' | 'running' | 'completed' | 'error';
-  filename: string;
-  createdAt: Date;
-  batchJobId?: string;
-}
+const STORAGE_KEY = 'bioplatform-jobs';
+const POLL_MS = 5000;
+const REPO_URL = 'https://github.com/Tayyabkhan001/bioinformatics-platform';
+
+const loadSavedJobs = (): Job[] => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+};
+
+const isActive = (job: Job) => ['pending', 'running'].includes(mapApiStatusToFrontend(job.status));
 
 function App() {
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const jobsRef = useRef<Job[]>(jobs);
+  const [jobs, setJobs] = useState<Job[]>(loadSavedJobs);
+  const jobsRef = useRef(jobs);
 
   useEffect(() => {
     jobsRef.current = jobs;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs.slice(0, 20)));
+    } catch {
+      // Private browsing can block storage. The page still works without it.
+    }
   }, [jobs]);
 
-  const mapAPIJobToFrontend = (apiJob: any): Job => {
-    console.log('🔄 Mapping API job to frontend:', {
-      apiJobId: apiJob.jobId,
-      apiStatus: apiJob.status,
-      apiAnalysisType: apiJob.analysisType,
-      apiFileName: apiJob.fileName
-    });
-
-    const frontendJob: Job = {
-      id: apiJob.jobId || apiJob.id,
-      type: apiJob.analysisType || apiJob.type || 'unknown',
-      status: mapApiStatusToFrontend(apiJob.status),
-      filename: apiJob.fileName || apiJob.filename || 'unknown',
-      createdAt: apiJob.createdAt ? new Date(apiJob.createdAt) : new Date(),
-      batchJobId: apiJob.batchJobId,
-    };
-
-    console.log('✅ Mapped frontend job:', frontendJob);
-    return frontendJob;
-  };
-
-  const pollJobStatus = async (jobId: string) => {
-    try {
-      console.log(`🔍 Polling job status: ${jobId}`);
-      const apiJob = await bioinformaticsAPI.getJob(jobId);
-
-      console.log('📊 RAW API RESPONSE:', apiJob);
-
-      const frontendJob = mapAPIJobToFrontend(apiJob);
-
-      setJobs(prev => {
-        const updatedJobs = prev.map(j => (j.id === jobId ? frontendJob : j));
-        console.log('🔄 Updated jobs state:', updatedJobs);
-        return updatedJobs;
-      });
-
-      return (
-        frontendJob.status === 'completed' ||
-        frontendJob.status === 'error'
-      );
-    } catch (error) {
-      console.warn(`⚠️ Polling job ${jobId} failed:`, error);
-      return false;
-    }
-  };
-
   useEffect(() => {
-    let isMounted = true;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
 
-    const pollActiveJobs = async () => {
-      if (!isMounted) return;
-
-      const jobsToPoll = jobsRef.current.filter(
-        job => job.status === 'pending' || job.status === 'running'
+    const poll = async () => {
+      const updates = await Promise.all(
+        jobsRef.current.filter(isActive).map(async job => {
+          try {
+            return { id: job.jobId, job: await getJob(job.jobId) };
+          } catch {
+            return { id: job.jobId, job }; // Keep the old state and try again next time
+          }
+        })
       );
-
-      if (jobsToPoll.length > 0) {
-        console.log(`⏳ Polling ${jobsToPoll.length} active jobs...`);
-        const pollingPromises = jobsToPoll.map(job => pollJobStatus(job.id));
-        await Promise.allSettled(pollingPromises);
+      if (stopped) return;
+      if (updates.length > 0) {
+        setJobs(current =>
+          current.flatMap(job => {
+            const update = updates.find(item => item.id === job.jobId);
+            if (!update) return [job];
+            return update.job ? [update.job] : [];
+          })
+        );
       }
+      timer = setTimeout(poll, POLL_MS);
     };
 
-    const interval = setInterval(pollActiveJobs, 5000);
-    pollActiveJobs();
-
+    timer = setTimeout(poll, 0);
     return () => {
-      isMounted = false;
-      clearInterval(interval);
+      stopped = true;
+      clearTimeout(timer);
     };
   }, []);
 
-  const handleUpload = async (file: File, analysisType: string) => {
-    console.log('📤 Starting upload for file:', file.name, 'analysis:', analysisType);
-
-    try {
-      const uploadedApiJob = await bioinformaticsAPI.uploadFile(
-        file,
-        analysisType as 'fastqc' | 'blast'
-      );
-
-      const newJob: Job = {
-        id: uploadedApiJob.id,
-        type: uploadedApiJob.type,
-        status: uploadedApiJob.status,
-        filename: uploadedApiJob.filename,
-        createdAt: uploadedApiJob.createdAt,
-        batchJobId: uploadedApiJob.batchJobId,
-      };
-
-      console.log('✅ Job created:', newJob);
-
-      setJobs(prev => [newJob, ...prev]);
-
-      setTimeout(() => pollJobStatus(newJob.id), 2000);
-    } catch (error) {
-      console.error('❌ Upload failed:', error);
-      alert('Upload failed. Please check the file and try again.');
-    }
-  };
-
-  // ============================
-  // ✅ NCBI FETCH JOB CALLBACK
-  // ============================
-  const handleNCBIJobCreated = (job: Job) => {
-    setJobs(prev => [job, ...prev]);
-    pollJobStatus(job.id);
-  };
-
-  const DebugPanel = () => (
-    <div
-      style={{
-        background: '#f8f9fa',
-        padding: '15px',
-        margin: '15px 0',
-        border: '2px solid #dee2e6',
-        borderRadius: '8px',
-        fontSize: '13px',
-        fontFamily: 'monospace'
-      }}
-    >
-      <h4 style={{ margin: '0 0 10px 0', color: '#495057' }}>
-        🔧 Debug Panel (Jobs: {jobs.length})
-      </h4>
-      {jobs.length === 0 ? (
-        <div style={{ color: '#6c757d', fontStyle: 'italic' }}>No jobs to display</div>
-      ) : (
-        jobs.map(job => (
-          <div
-            key={job.id}
-            style={{
-              margin: '8px 0',
-              padding: '8px',
-              background: '#fff',
-              border: '1px solid #e9ecef',
-              borderRadius: '4px'
-            }}
-          >
-            <div><strong>📄 {job.filename}</strong></div>
-            <div>🆔 ID: {job.id.substring(0, 12)}...</div>
-            <div>📊 Status: {job.status.toUpperCase()}</div>
-            <div>🔬 Type: {job.type.toUpperCase()}</div>
-            <div>⏰ Created: {job.createdAt.toLocaleString()}</div>
-            {job.batchJobId && <div>⚙️ Batch: {job.batchJobId.substring(0, 12)}...</div>}
-          </div>
-        ))
-      )}
-    </div>
-  );
-
   return (
-    <div className="App">
-      <header className="App-header">
-        <h1>🧬 Bioinformatics Analysis Platform</h1>
-        <p>Cloud-native sequence analysis and visualization</p>
+    <>
+      <header className="site-header">
+        <div className="container">
+          <h1>Bioinformatics Analysis Platform</h1>
+          <p>Check sequencing quality with FastQC and find similar sequences with BLAST+, in your browser.</p>
+        </div>
       </header>
 
-      <main>
-        <UploadForm
-          onUpload={handleUpload}
-          onJobCreated={handleNCBIJobCreated}
-        />
+      <main className="container">
+        {!isConfigured && (
+          <p className="notice error" role="alert">
+            This copy of the site is not connected to its API yet.
+          </p>
+        )}
+        <UploadForm onJobCreated={job => setJobs(current => [job, ...current])} />
 
-        <DebugPanel />
-        <JobDashboard jobs={jobs} />
+        <section aria-live="polite">
+          <h2>Your analyses</h2>
+          {jobs.length === 0 ? (
+            <p className="empty">Nothing here yet. Try a sample file above. It takes a minute or two.</p>
+          ) : (
+            jobs.map(job => <JobCard key={job.jobId} job={job} />)
+          )}
+        </section>
       </main>
-    </div>
+
+      <footer className="container site-footer">
+        Files and results are deleted after 7 days. Please do not upload private or patient data.{' '}
+        <a href={REPO_URL}>Source code and architecture</a>
+      </footer>
+    </>
   );
 }
 

@@ -1,201 +1,133 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL ||
-                    'https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod';
+export type AnalysisType = 'fastqc' | 'blast';
+export type DisplayStatus = 'pending' | 'running' | 'completed' | 'error';
 
-console.log('🔗 API Base URL:', API_BASE_URL);
-
-export interface UploadRequest {
-  fileName: string;
-  fileContent: string; // Base64
-  analysisType: 'fastqc' | 'blast';
-  userId?: string;
+export interface FastqcSummary {
+  tool: string;
+  statistics: Record<string, string>;
+  modules: { status: 'PASS' | 'WARN' | 'FAIL'; name: string }[];
 }
 
-export interface NCBIFetchRequest {
-  accessionId: string;
-  analysisType: 'fastqc' | 'blast';
-  userId?: string;
-}
-
-export interface JobResponse {
-  jobId: string;
-  userId?: string;
-  fileName?: string;
-  analysisType?: string;
-  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
-  message?: string;
-  s3Key?: string;
-  timestamp?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  batchJobId?: string;
-  resultFiles?: string[];
-  availableFiles?: {
-    html?: string;
-    zip?: string;
-    txt?: string;
-    fasta?: string;
-    summary?: string;
-  };
-  accessionId?: string; // For NCBI jobs
-}
-
-export interface DownloadResponse {
-  downloadUrl: string;
-  fileKey: string;
-  expiresIn: string;
-  note: string;
+export interface BlastSummary {
+  tool: string;
+  sequences: number;
+  totalHits: number;
+  hits: {
+    query: string;
+    subject: string;
+    title: string;
+    identity: number;
+    coverage: number;
+    length: number;
+    evalue: string;
+    bitscore: number;
+  }[];
 }
 
 export interface Job {
-  id: string;
-  filename: string;
-  type: string;
-  status: 'pending' | 'running' | 'completed' | 'error';
-  createdAt: Date;
-  userId?: string;
-  batchJobId?: string;
-  accessionId?: string; // For NCBI jobs
+  jobId: string;
+  fileName: string;
+  analysisType: AnalysisType;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  accessionId?: string;
+  errorMessage?: string;
+  files?: { name: string; size: number }[];
+  summary?: FastqcSummary | BlastSummary;
 }
 
-// ✅ ENHANCED: Better status mapping with debugging
-export const mapApiStatusToFrontend = (apiStatus: string): Job['status'] => {
-  console.log('🔄 Mapping API status:', apiStatus);
+interface UploadJob extends Job {
+  upload: { url: string; fields: Record<string, string> };
+}
 
-  const mapping: { [key: string]: Job['status'] } = {
-    'PENDING': 'pending',
-    'PROCESSING': 'running',
-    'RUNNING': 'running',
-    'COMPLETED': 'completed',
-    'SUCCEEDED': 'completed',
-    'FAILED': 'error',
-    'ERROR': 'error'
-  };
+export const MAX_UPLOAD_MB = 10;
 
-  const mappedStatus = mapping[apiStatus] || 'pending';
-  console.log('🎯 Mapped to frontend status:', mappedStatus);
-  return mappedStatus;
+export const FILE_TYPES: Record<AnalysisType, string[]> = {
+  fastqc: ['.fastq', '.fq', '.fastq.gz', '.fq.gz'],
+  blast: ['.fasta', '.fa', '.fas', '.fna'],
 };
 
-// ✅ ENHANCED: Adapter with better debugging
-export const adaptJob = (lambdaJob: JobResponse): Job => {
-  console.log('🔄 Adapting Lambda job to frontend job:', lambdaJob);
+const API_URL = (process.env.REACT_APP_API_URL || '').replace(/\/$/, '');
+export const isConfigured = API_URL !== '';
+const client = axios.create({ baseURL: API_URL, timeout: 30000 });
 
-  const adaptedJob: Job = {
-    id: lambdaJob.jobId,
-    filename: lambdaJob.fileName || 'NCBI: ' + (lambdaJob.accessionId || 'Unknown'),
-    type: lambdaJob.analysisType || 'unknown',
-    status: mapApiStatusToFrontend(lambdaJob.status),
-    createdAt: new Date(lambdaJob.createdAt || lambdaJob.timestamp || Date.now()),
-    userId: lambdaJob.userId,
-    batchJobId: lambdaJob.batchJobId,
-    accessionId: lambdaJob.accessionId
+export const mapApiStatusToFrontend = (apiStatus: string): DisplayStatus => {
+  const mapping: Record<string, DisplayStatus> = {
+    AWAITING_UPLOAD: 'pending',
+    QUEUED: 'pending',
+    PENDING: 'pending',
+    PROCESSING: 'running',
+    RUNNING: 'running',
+    COMPLETED: 'completed',
+    SUCCEEDED: 'completed',
+    FAILED: 'error',
+    ERROR: 'error',
   };
-
-  console.log('✅ Adapted job:', adaptedJob);
-  return adaptedJob;
+  return mapping[apiStatus] || 'pending';
 };
 
-class BioinformaticsAPI {
-  private client = axios.create({
-    baseURL: API_BASE_URL,
-    headers: { 'Content-Type': 'application/json' },
-    timeout: 30000,
-  });
-
-  async uploadFile(file: File, analysisType: 'fastqc' | 'blast'): Promise<Job> {
-    try {
-      const fileContent = await this.fileToBase64(file);
-      const request: UploadRequest = {
-        fileName: file.name,
-        fileContent: fileContent.split(',')[1],
-        analysisType,
-        userId: 'user-' + Math.random().toString(36).substr(2, 9),
-      };
-
-      console.log('📤 Uploading file:', file.name);
-      const response = await this.client.post<JobResponse>('/upload', request);
-      console.log('✅ Upload response:', response.data);
-
-      return adaptJob(response.data);
-    } catch (error: any) {
-      console.error('❌ Upload failed:', error);
-      throw new Error(`Upload failed: ${error.response?.data?.error || error.message}`);
-    }
+/** Returns a message if the file cannot be used, or null if it is fine. */
+export const checkFile = (file: File, analysisType: AnalysisType): string | null => {
+  const allowed = FILE_TYPES[analysisType];
+  if (!allowed.some(ending => file.name.toLowerCase().endsWith(ending))) {
+    return `Please choose a file ending in ${allowed.join(', ')}.`;
   }
+  if (file.size === 0) return 'This file is empty.';
+  if (file.size > MAX_UPLOAD_MB * 1000000) return `The demo accepts files up to ${MAX_UPLOAD_MB} MB.`;
+  return null;
+};
 
-  // ✅ NEW: NCBI Fetch method
-  async fetchFromNCBI(accessionId: string, analysisType: 'fastqc' | 'blast'): Promise<Job> {
-    try {
-      console.log('🧬 Fetching from NCBI:', accessionId);
-      const request: NCBIFetchRequest = {
-        accessionId,
-        analysisType,
-        userId: 'user-' + Math.random().toString(36).substr(2, 9),
-      };
-
-      const response = await this.client.post<JobResponse>('/fetch-ncbi', request);
-      console.log('✅ NCBI fetch response:', response.data);
-
-      return adaptJob(response.data);
-    } catch (error: any) {
-      console.error('❌ NCBI fetch failed:', error);
-      if (error.response?.status === 404) {
-        throw new Error(`NCBI fetch endpoint not found. Make sure /fetch-ncbi is configured.`);
-      }
-      throw new Error(`NCBI fetch failed: ${error.response?.data?.error || error.message}`);
-    }
+const friendly = (error: unknown): Error => {
+  if (axios.isAxiosError(error)) {
+    const message = error.response?.data?.error;
+    if (typeof message === 'string') return new Error(message);
+    if (error.response?.status === 429) return new Error('Too many requests. Please wait a moment.');
+    if (!error.response) return new Error('The server could not be reached. Please try again.');
   }
+  return new Error('Something went wrong. Please try again.');
+};
 
-  async getJob(jobId: string): Promise<JobResponse> {
-    try {
-      console.log('🔍 Fetching job:', jobId);
-      const response = await this.client.get<JobResponse>(`/jobs/${jobId}`);
-      const data = response.data;
-      console.log('✅ Raw job details from API:', data);
-
-      return data;
-    } catch (error: any) {
-      console.error('❌ Get job failed:', error);
-      if (error.response?.status === 404) {
-        throw new Error(`Job ${jobId} not found`);
-      }
-      throw new Error(`Failed to fetch job: ${error.response?.data?.error || error.message}`);
-    }
-  }
-
-  // ✅ ADDED: Get job and adapt to frontend format
-  async getJobAdapted(jobId: string): Promise<Job> {
-    const jobResponse = await this.getJob(jobId);
-    return adaptJob(jobResponse);
-  }
-
-  async downloadFile(fileKey: string): Promise<DownloadResponse> {
-    try {
-      console.log('📥 Generating download URL for:', fileKey);
-      const response = await this.client.get<DownloadResponse>('/download', {
-        params: { fileKey }
-      });
-      console.log('✅ Download response:', response.data);
-      return response.data;
-    } catch (error: any) {
-      console.error('❌ Download failed:', error);
-      if (error.response?.status === 404) {
-        throw new Error('FILE_NOT_FOUND');
-      }
-      throw new Error(`Download failed: ${error.response?.data?.error || error.message}`);
-    }
-  }
-
-  private fileToBase64(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-    });
+export async function uploadFile(file: File, analysisType: AnalysisType): Promise<Job> {
+  try {
+    const { data } = await client.post<UploadJob>('/jobs', { fileName: file.name, analysisType });
+    const { upload, ...job } = data;
+    const form = new FormData();
+    Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
+    form.append('file', file); // S3 needs the file to be the last field
+    await axios.post(upload.url, form);
+    return job;
+  } catch (error) {
+    throw friendly(error);
   }
 }
 
-export const bioinformaticsAPI = new BioinformaticsAPI();
+export async function fetchFromNCBI(accessionId: string): Promise<Job> {
+  try {
+    return (await client.post<Job>('/jobs/ncbi', { accessionId })).data;
+  } catch (error) {
+    throw friendly(error);
+  }
+}
+
+/** Returns null when the job no longer exists (jobs are deleted after 7 days). */
+export async function getJob(jobId: string): Promise<Job | null> {
+  try {
+    return (await client.get<Job>(`/jobs/${jobId}`)).data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+    throw friendly(error);
+  }
+}
+
+export async function getFileLink(jobId: string, name: string): Promise<string> {
+  try {
+    const { data } = await client.get<{ downloadUrl: string }>(
+      `/jobs/${jobId}/files/${encodeURIComponent(name)}`
+    );
+    return data.downloadUrl;
+  } catch (error) {
+    throw friendly(error);
+  }
+}
