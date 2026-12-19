@@ -1,45 +1,23 @@
-FROM ubuntu:20.04
+FROM python:3.12-slim-bookworm
 
-# Prevent timezone prompt
-ENV DEBIAN_FRONTEND=noninteractive
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    wget \
-    curl \
-    tar \
-    unzip \
-    build-essential \
-    python3 \
-    python3-pip \
-    awscli \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends wget libgomp1 \
+    && wget -q https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.15.0/ncbi-blast-2.15.0+-x64-linux.tar.gz -O /tmp/blast.tar.gz \
+    && tar -xzf /tmp/blast.tar.gz -C /tmp \
+    && cp /tmp/ncbi-blast-2.15.0+/bin/blastn /tmp/ncbi-blast-2.15.0+/bin/makeblastdb /tmp/ncbi-blast-2.15.0+/bin/blast_formatter /usr/local/bin/ \
+    && rm -rf /tmp/blast.tar.gz /tmp/ncbi-blast-2.15.0+ \
+    && apt-get purge -y wget \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python packages for AWS access
-RUN pip3 install boto3 awscli --upgrade
+RUN pip install --no-cache-dir "boto3>=1.35,<2"
 
-# Install latest NCBI BLAST+ (v2.15.0)
-RUN wget https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/2.15.0/ncbi-blast-2.15.0+-x64-linux.tar.gz && \
-    tar -xzf ncbi-blast-2.15.0+-x64-linux.tar.gz && \
-    cp -r ncbi-blast-2.15.0+/bin/* /usr/local/bin/ && \
-    rm -rf ncbi-blast-2.15.0+-x64-linux.tar.gz ncbi-blast-2.15.0+
+COPY reference/references.fasta /opt/reference/references.fasta
+RUN makeblastdb -in /opt/reference/references.fasta -dbtype nucl -parse_seqids \
+    -title "Demo reference sequences" -out /opt/reference/references
 
-# Install AWS CLI v2
-RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" && \
-    unzip awscliv2.zip && \
-    ./aws/install && \
-    rm -rf awscliv2.zip aws/
+COPY run_blast.py /app/run_blast.py
+RUN useradd --create-home runner
+USER runner
+RUN blastn -version
 
-# Create working directory
-WORKDIR /data
-
-# Create entrypoint script
-COPY blast-entrypoint.sh /usr/local/bin/blast-entrypoint.sh
-RUN chmod +x /usr/local/bin/blast-entrypoint.sh
-
-# Test installations
-RUN blastn -version && \
-    python3 --version && \
-    aws --version
-
-ENTRYPOINT ["/usr/local/bin/blast-entrypoint.sh"]
+ENTRYPOINT ["python", "-u", "/app/run_blast.py"]
