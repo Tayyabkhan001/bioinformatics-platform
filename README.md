@@ -1,9 +1,13 @@
 # 🧬 **Bioinformatics Analysis Platform**
 
 
-> **A production-grade, cloud-native bioinformatics platform that democratizes genomic analysis - no command line or server setup required.**
+> **A serverless, cloud-native web platform for genomic quality control (FastQC) and sequence search (BLAST+) on AWS — no command line or server setup required.**
 
-[Live Demo](https://bioinformatics-platform.vercel.app) • [API Documentation](#api-documentation) • [Architecture](#-architecture)
+[![CI](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/ci.yml)
+
+> **Demo status:** the AWS deployment is currently paused to avoid cloud costs (the AWS Free Tier period ended). The full infrastructure can be recreated with the scripts in [`infrastructure/`](infrastructure/).
+
+[API Documentation](#-api-documentation) • [Architecture](#-architecture)
 
 ---
 
@@ -60,7 +64,7 @@ This platform provides:
    → No technical expertise required
 
 ⚡ Lightning-Fast Analysis
-   → Results in under 60 seconds
+   → Results in about a minute for small files
    → Auto-scaling for multiple users
    → Pay-per-use cost model
 
@@ -89,7 +93,7 @@ This platform provides:
 ### **🧬 NCBI Integration**
 - Fetch sequences using accession IDs (e.g., SRR390728)
 - Automatic BLAST analysis of fetched sequences
-- Ready for real NCBI API integration
+- Accession fetch currently uses demonstration (mock) sequences; real NCBI E-utilities integration is on the roadmap
 
 ### **📊 Real-time Job Tracking**
 - Live status updates with polling mechanism
@@ -118,7 +122,7 @@ flowchart TD
     Frontend[React + TypeScript Frontend<br/>Hosted on Vercel]
 
     subgraph DeliveryLayer [Delivery Layer]
-        APIGateway[AWS API Gateway<br/>bs1gcg6hs0.execute-api.me-south-1.amazonaws.com]
+        APIGateway[AWS API Gateway<br/>REST API]
     end
 
     subgraph ComputeLayer [Compute Layer]
@@ -127,7 +131,7 @@ flowchart TD
     end
 
     subgraph AnalysisLayer [Analysis Layer]
-        FastQCContainer[Docker Container<br/>FastQC v0.11.9]
+        FastQCContainer[Docker Container<br/>FastQC v0.12.1]
         BLASTContainer[Docker Container<br/>NCBI BLAST+ 2.15.0]
     end
 
@@ -259,7 +263,7 @@ sequenceDiagram
 ┌─────────────────────────────────────────────┐
 │  FastQC Container                           │
 │  ├── Ubuntu 20.04                          │
-│  ├── FastQC v0.11.9                        │
+│  ├── FastQC v0.12.1                        │
 │  └── AWS CLI                               │
 │                                              │
 │  BLAST Container                             │
@@ -276,7 +280,7 @@ sequenceDiagram
 | Service | Purpose | Configuration |
 |---------|---------|---------------|
 | **Lambda** | API Orchestration | Python 3.9, 128MB, 30s timeout |
-| **API Gateway** | REST API Management | `bs1gcg6hs0`, me-south-1 region |
+| **API Gateway** | REST API Management | REST API, me-south-1 region |
 | **Batch (Fargate)** | Container Execution | 2 vCPU, 4GB RAM per job |
 | **DynamoDB** | Job Metadata Storage | `BioinformaticsJobs` table |
 | **S3 (Uploads)** | File Upload Storage | `bioinformatics-platform-uploads-*` |
@@ -354,7 +358,7 @@ graph LR
 
 ### **Base URL**
 ```
-https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod
+https://<api-id>.execute-api.<region>.amazonaws.com/prod
 ```
 
 ### **Endpoints**
@@ -371,7 +375,7 @@ https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod
 
 #### **Upload File**
 ```bash
-curl -X POST https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/upload \
+curl -X POST https://<api-id>.execute-api.<region>.amazonaws.com/prod/upload \
   -H "Content-Type: application/json" \
   -d '{
     "fileName": "sample.fastq",
@@ -383,7 +387,7 @@ curl -X POST https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/upload
 
 #### **NCBI Fetch**
 ```bash
-curl -X POST https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/fetch-ncbi \
+curl -X POST https://<api-id>.execute-api.<region>.amazonaws.com/prod/fetch-ncbi \
   -H "Content-Type: application/json" \
   -d '{
     "accessionId": "SRR390728",
@@ -394,12 +398,12 @@ curl -X POST https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/fetch-
 
 #### **Check Job Status**
 ```bash
-curl -X GET https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/jobs/550e8400-e29b-41d4-a716-446655440000
+curl -X GET https://<api-id>.execute-api.<region>.amazonaws.com/prod/jobs/550e8400-e29b-41d4-a716-446655440000
 ```
 
 #### **Download Results**
 ```bash
-curl -X GET "https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/download?fileKey=job-id/input_fastqc.html"
+curl -X GET "https://<api-id>.execute-api.<region>.amazonaws.com/prod/download?fileKey=job-id/input_fastqc.html"
 ```
 
 ---
@@ -417,7 +421,7 @@ curl -X GET "https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod/downlo
 
 ### **Clone Repository**
 ```bash
-git clone https://github.com/your-username/bioinformatics-platform.git
+git clone https://github.com/Tayyabkhan001/bioinformatics-platform.git
 cd bioinformatics-platform
 ```
 
@@ -426,9 +430,8 @@ cd bioinformatics-platform
 cd frontend
 npm install
 
-# Configure environment
-echo "REACT_APP_API_URL=https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod" > .env
-echo "REACT_APP_REGION=me-south-1" >> .env
+# Configure environment (point it at your own API Gateway deployment)
+cp .env.example .env
 
 # Run locally
 npm start
@@ -500,7 +503,7 @@ docker push {account-id}.dkr.ecr.me-south-1.amazonaws.com/blast:latest
 
 ### **Environment Variables (Vercel)**
 ```
-REACT_APP_API_URL=https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod
+REACT_APP_API_URL=https://<api-id>.execute-api.<region>.amazonaws.com/prod
 REACT_APP_REGION=me-south-1
 ```
 
@@ -510,41 +513,35 @@ REACT_APP_REGION=me-south-1
 
 ```
 bioinformatics-platform/
-├── frontend/
+├── .github/workflows/ci.yml          # CI: backend tests, frontend tests + build, Docker builds
+├── frontend/                         # React 19 + TypeScript web app
 │   ├── src/
-│   │   ├── components/
-│   │   │   ├── UploadForm.tsx        # File upload & NCBI fetch
-│   │   │   ├── JobDashboard.tsx      # Job listing & management
-│   │   │   └── JobResults.tsx        # Results display & download
-│   │   ├── services/
-│   │   │   └── api.ts                # API client service
-│   │   ├── App.tsx                   # Main application
-│   │   └── App.css                   # Global styles
-│   ├── public/
-│   ├── package.json
-│   └── vercel.json                   # Vercel deployment config
-│
+│   │   ├── components/               # UploadForm, JobDashboard, JobResults
+│   │   ├── services/api.ts           # API client
+│   │   └── App.tsx
+│   └── .env.example
 ├── backend/
-│   └── lambda/
-│       └── lambda_function.py        # Main Lambda handler (900+ lines)
-│
+│   ├── lambda/
+│   │   ├── file-upload-handler.py    # Main API Lambda (upload, jobs, download)
+│   │   ├── batch-job-trigger.py      # S3 event → AWS Batch job submission
+│   │   └── deploy-lambda-batch.sh    # Packages and deploys the Lambda
+│   ├── batch_jobs/fastqc_processor.py
+│   ├── tests/                        # pytest unit tests + sample inputs
+│   └── config.example.json
 ├── containers/
-│   ├── fastqc/
-│   │   └── Dockerfile                # FastQC container definition
-│   └── blast/
-│       └── Dockerfile                # BLAST container definition
-│
-├── docs/
-│   ├── architecture-diagram.md       # Architecture documentation
-│   ├── api-docs.md                   # API documentation
-│   └── user-guide.md                 # End-user guide
-│
-├── README.md
+│   ├── fastqc/                       # FastQC Docker image (pushed to ECR)
+│   └── blast/                        # NCBI BLAST+ Docker image (pushed to ECR)
+├── infrastructure/                   # AWS CLI scripts: S3, DynamoDB, IAM, ECR, Batch, API Gateway
+├── scripts/                          # Status and maintenance helpers
 ├── LICENSE
-└── .gitignore
+└── README.md
 ```
 
----
+### **Running the tests**
+```bash
+pip install -r backend/requirements-dev.txt && pytest backend/tests
+cd frontend && npm ci && npm test -- --watchAll=false
+```
 
 ---
 
@@ -634,26 +631,21 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## 📊 **Project Status**
 
 ```yaml
-Status: 🟢 Live & Operational
+Status: Deployment paused (AWS Free Tier ended) — code complete, reproducible with infrastructure/ scripts
 Version: v1.0.0
-Stage: Production Ready
-Live URL: https://bioinformatics-platform.vercel.app
-API Gateway: https://bs1gcg6hs0.execute-api.me-south-1.amazonaws.com/prod
-Last Updated: March 2024
+Built: October–December 2025
+Region used: me-south-1 (Bahrain)
 ```
 
-### **Performance Metrics**
-- ⚡ **Job Processing**: 30-60 seconds
-- 📡 **API Response**: < 100ms
-- 🚀 **Container Start**: 15-20 seconds
-- 📊 **Concurrent Jobs**: 10+
-- 💰 **Cost per Job**: ~$0.10
+### **Measured during testing**
+- ⚡ **Job processing**: ~45–60 seconds per test FASTQ file (FastQC)
+- 🚀 **Container start (Fargate)**: ~15–20 seconds
+- 📊 **Concurrency tested**: 10 simultaneous jobs
 
 ---
 
 **Project Links**:
-- **Live Demo**: [https://bioinformatics-platform.vercel.app](https://bioinformatics-platform.vercel.app)
-- **GitHub**: [https://github.com/your-username/bioinformatics-platform](https://github.com/your-username/bioinformatics-platform)
-- **Issues**: [https://github.com/your-username/bioinformatics-platform/issues](https://github.com/your-username/bioinformatics-platform/issues)
+- **GitHub**: [https://github.com/Tayyabkhan001/bioinformatics-platform](https://github.com/Tayyabkhan001/bioinformatics-platform)
+- **Issues**: [https://github.com/Tayyabkhan001/bioinformatics-platform/issues](https://github.com/Tayyabkhan001/bioinformatics-platform/issues)
 
 ---
