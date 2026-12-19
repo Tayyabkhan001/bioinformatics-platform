@@ -74,7 +74,7 @@ footer{margin:3rem 0 2rem;color:var(--muted);font-size:.875rem}
 <g class=""><rect x="250" y="230" width="180" height="64" rx="8"/><text x="340" y="258">Lambda: dispatcher</text><text class="sub" x="340" y="278">submits the job</text></g>
 <g class="main"><rect x="480" y="230" width="180" height="64" rx="8"/><text x="570" y="258">AWS Batch on Fargate</text><text class="sub" x="570" y="278">2 vCPU limit</text></g>
 <g class=""><rect x="710" y="230" width="180" height="64" rx="8"/><text x="800" y="258">S3: results</text><text class="sub" x="800" y="278">signed downloads</text></g>
-<g class=""><rect x="250" y="350" width="180" height="64" rx="8"/><text x="340" y="378">ECR</text><text class="sub" x="340" y="398">container images</text></g>
+<g class=""><rect x="250" y="350" width="180" height="64" rx="8"/><text x="340" y="378">ECR</text><text class="sub" x="340" y="398">one image per tool</text></g>
 <g class=""><rect x="480" y="350" width="180" height="64" rx="8"/><text x="570" y="378">EventBridge</text><text class="sub" x="570" y="398">job state changes</text></g>
 <g class=""><rect x="710" y="350" width="180" height="64" rx="8"/><text x="800" y="378">Lambda: status</text><text class="sub" x="800" y="398">saves the status</text></g>
 </svg>
@@ -83,7 +83,7 @@ footer{margin:3rem 0 2rem;color:var(--muted);font-size:.875rem}
 <li>The API checks the request, records the job and returns a signed upload form.</li>
 <li>The browser uploads straight to S3, which enforces the size limit itself.</li>
 <li>The new file triggers a function that submits a container job.</li>
-<li>The container checks the file, runs the tool and stores the report.</li>
+<li>The container checks the file, runs FastQC, fastp, BLAST+ or the tree tools, and stores the report.</li>
 <li>Each state change is an event, so nothing has to keep asking AWS Batch for news.</li>
 </ol>
 <h2>Load test: 50 jobs at once</h2>

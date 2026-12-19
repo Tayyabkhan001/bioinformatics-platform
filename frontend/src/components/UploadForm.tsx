@@ -1,12 +1,7 @@
 import React, { useState } from 'react';
 import {
-  AnalysisType, checkFile, fetchFromNCBI, FILE_TYPES, isConfigured, Job, MAX_UPLOAD_MB, uploadFile,
+  ANALYSES, AnalysisType, checkFile, fetchFromNCBI, isConfigured, Job, MAX_UPLOAD_MB, uploadFile,
 } from '../services/api';
-
-const SAMPLES: Record<AnalysisType, string> = {
-  fastqc: 'sample_reads.fastq',
-  blast: 'sample_sequences.fasta',
-};
 
 type Panel = 'upload' | 'ncbi';
 
@@ -58,7 +53,7 @@ const UploadForm: React.FC<Props> = ({ onJobCreated }) => {
 
   const runSample = () =>
     run('upload', async () => {
-      const name = SAMPLES[analysisType];
+      const name = ANALYSES[analysisType].sample;
       const response = await fetch(`${process.env.PUBLIC_URL}/samples/${name}`);
       if (!response.ok) throw new Error('The sample file could not be loaded.');
       return uploadFile(new File([await response.blob()], name), analysisType);
@@ -85,15 +80,17 @@ const UploadForm: React.FC<Props> = ({ onJobCreated }) => {
               setError(null);
             }}
           >
-            <option value="fastqc">FastQC: quality of FASTQ reads</option>
-            <option value="blast">BLAST: search a FASTA sequence</option>
+            {Object.entries(ANALYSES).map(([type, { name, task }]) => (
+              <option key={type} value={type}>{name}: {task}</option>
+            ))}
           </select>
+          <p className="hint">{ANALYSES[analysisType].hint}</p>
           <label htmlFor="file">File, up to {MAX_UPLOAD_MB} MB</label>
           <input
             key={inputKey}
             id="file"
             type="file"
-            accept={[...FILE_TYPES[analysisType], '.gz'].join(',')}
+            accept={[...ANALYSES[analysisType].types, '.gz'].join(',')}
             onChange={event => {
               setFile(event.target.files?.[0] || null);
               setError(null);
@@ -136,9 +133,6 @@ const UploadForm: React.FC<Props> = ({ onJobCreated }) => {
           {showError('ncbi')}
         </form>
       </div>
-      <p className="hint">
-        BLAST searches a small set of 14 reference sequences: viruses, bacterial 16S and human genes.
-      </p>
     </section>
   );
 };

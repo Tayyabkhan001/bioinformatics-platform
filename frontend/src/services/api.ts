@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export type AnalysisType = 'fastqc' | 'blast';
+export type AnalysisType = 'fastqc' | 'fastp' | 'blast' | 'phylo';
 export type DisplayStatus = 'pending' | 'running' | 'completed' | 'error';
 
 export interface FastqcSummary {
@@ -25,6 +25,42 @@ export interface BlastSummary {
   }[];
 }
 
+export interface FastpStage {
+  reads: number;
+  bases: number;
+  meanLength: number;
+  q20: number;
+  q30: number;
+  gc: number;
+}
+
+/** Base position and mean quality. */
+export type QualityCurve = [number, number][];
+
+export interface FastpSummary {
+  tool: string;
+  before: FastpStage;
+  after: FastpStage;
+  filtered: { lowQuality: number; tooShort: number; tooManyN: number };
+  adapterTrimmedReads: number;
+  qualityBefore: QualityCurve;
+  qualityAfter: QualityCurve;
+}
+
+export interface TreeNode {
+  length: number;
+  name?: string;
+  support?: number;
+  children?: TreeNode[];
+}
+
+export interface PhyloSummary {
+  tool: string;
+  sequences: number;
+  alignmentLength: number;
+  tree: TreeNode;
+}
+
 export interface Job {
   jobId: string;
   fileName: string;
@@ -35,7 +71,7 @@ export interface Job {
   accessionId?: string;
   errorMessage?: string;
   files?: { name: string; size: number }[];
-  summary?: FastqcSummary | BlastSummary;
+  summary?: FastqcSummary | BlastSummary | FastpSummary | PhyloSummary;
 }
 
 interface UploadJob extends Job {
@@ -44,9 +80,26 @@ interface UploadJob extends Job {
 
 export const MAX_UPLOAD_MB = 10;
 
-export const FILE_TYPES: Record<AnalysisType, string[]> = {
-  fastqc: ['.fastq', '.fq', '.fastq.gz', '.fq.gz'],
-  blast: ['.fasta', '.fa', '.fas', '.fna'],
+const FASTQ = ['.fastq', '.fq', '.fastq.gz', '.fq.gz'];
+const FASTA = ['.fasta', '.fa', '.fas', '.fna'];
+
+export const ANALYSES: Record<AnalysisType, { name: string; task: string; types: string[]; sample: string; hint: string }> = {
+  fastqc: {
+    name: 'FastQC', task: 'check the quality of FASTQ reads', types: FASTQ, sample: 'sample_reads.fastq',
+    hint: 'Reports the quality of your sequencing reads.',
+  },
+  fastp: {
+    name: 'fastp', task: 'trim FASTQ reads', types: FASTQ, sample: 'sample_untrimmed.fastq',
+    hint: 'Cuts low-quality ends and adapters, and shows the quality before and after. The sample has simulated reads.',
+  },
+  blast: {
+    name: 'BLAST', task: 'search a FASTA sequence', types: FASTA, sample: 'sample_sequences.fasta',
+    hint: 'Searches a small set of 14 reference sequences: viruses, bacterial 16S and human genes.',
+  },
+  phylo: {
+    name: 'Phylogenetic tree', task: 'compare FASTA sequences', types: FASTA, sample: 'sample_tree.fasta',
+    hint: 'Aligns 3 to 50 related sequences, up to 35,000 bases each. The sample has the spike gene of 8 coronaviruses.',
+  },
 };
 
 const API_URL = (process.env.REACT_APP_JOBS_API_URL || '').replace(/\/$/, '');
@@ -70,7 +123,7 @@ export const mapApiStatusToFrontend = (apiStatus: string): DisplayStatus => {
 
 /** Returns a message if the file cannot be used, or null if it is fine. */
 export const checkFile = (file: File, analysisType: AnalysisType): string | null => {
-  const allowed = FILE_TYPES[analysisType];
+  const allowed = ANALYSES[analysisType].types;
   if (!allowed.some(ending => file.name.toLowerCase().endsWith(ending))) {
     return `Please choose a file ending in ${allowed.join(', ')}.`;
   }

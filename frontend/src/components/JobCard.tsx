@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
-import { BlastSummary, FastqcSummary, getFileLink, Job, mapApiStatusToFrontend } from '../services/api';
+import {
+  ANALYSES, BlastSummary, FastpSummary, FastqcSummary, getFileLink, Job, mapApiStatusToFrontend, PhyloSummary,
+} from '../services/api';
+import FastpResult from './FastpResult';
+import TreeResult from './TreeResult';
 
 const STATUS_TEXT = { pending: 'Waiting', running: 'Running', completed: 'Done', error: 'Failed' };
 
@@ -8,6 +12,10 @@ const FILE_LABELS: Record<string, string> = {
   'fastqc_data.zip': 'Download data (ZIP)',
   'blast_report.txt': 'Download alignments (TXT)',
   'blast_hits.tsv': 'Download hits (TSV)',
+  'fastp_report.html': 'Open full report',
+  'trimmed_reads.fastq.gz': 'Download trimmed reads',
+  'alignment.fasta': 'Download alignment (FASTA)',
+  'tree.nwk': 'Download tree (Newick)',
 };
 
 const JobCard: React.FC<{ job: Job }> = ({ job }) => {
@@ -38,7 +46,7 @@ const JobCard: React.FC<{ job: Job }> = ({ job }) => {
         <div>
           <h3>{job.fileName}</h3>
           <p className="hint">
-            {job.analysisType === 'fastqc' ? 'FastQC' : 'BLAST'} · {new Date(job.createdAt).toLocaleString()}
+            {ANALYSES[job.analysisType]?.name} · {new Date(job.createdAt).toLocaleString()}
           </p>
         </div>
         <span className={`badge ${status}`}>{STATUS_TEXT[status]}</span>
@@ -52,6 +60,8 @@ const JobCard: React.FC<{ job: Job }> = ({ job }) => {
         <>
           {job.summary && job.analysisType === 'fastqc' && <FastqcResult summary={job.summary as FastqcSummary} />}
           {job.summary && job.analysisType === 'blast' && <BlastResult summary={job.summary as BlastSummary} />}
+          {job.summary && job.analysisType === 'fastp' && <FastpResult summary={job.summary as FastpSummary} />}
+          {job.summary && job.analysisType === 'phylo' && <TreeResult summary={job.summary as PhyloSummary} />}
           <div className="actions">
             {(job.files || []).map(file => (
               <button key={file.name} type="button" className="secondary" onClick={() => openFile(file.name)}>

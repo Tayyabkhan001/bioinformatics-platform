@@ -66,15 +66,16 @@ jobs:
           grep -q "unknown_gene_1.*NM_000518" hits.tsv
           grep -q "unknown_virus_2.*NC_045512" hits.tsv
       - name: Run fastp and the tree on the sample files
+        shell: bash # Also fails when a command before a pipe fails
         run: |
           samples="$PWD/frontend/public/samples"
-          docker run --rm -v "$samples:/samples:ro" --entrypoint python fastp /app/run_fastp.py /samples/sample_reads.fastq | tee trim.json
+          docker run --rm -v "$samples:/samples:ro" --entrypoint python fastp /app/run_fastp.py /samples/sample_untrimmed.fastq | tee trim.json
           python3 - <<'PY'
           import json
           trim = json.load(open("trim.json"))
           before, after = trim["before"], trim["after"]
-          assert after["reads"] > 0 and after["q30"] > before["q30"], (before, after)
-          print("::notice::fastp", before, after, trim["filtered"])
+          print("::notice::fastp", before, after, trim["filtered"], trim["adapterTrimmedReads"])
+          assert after["reads"] > 3000 and after["q30"] > before["q30"] and trim["adapterTrimmedReads"] > 400
           PY
           docker run --rm -v "$samples:/samples:ro" --entrypoint python phylo /app/run_phylo.py /samples/sample_tree.fasta | tee tree.json
           python3 - <<'PY'

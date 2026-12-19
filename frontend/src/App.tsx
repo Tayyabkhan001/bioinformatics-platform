@@ -70,7 +70,7 @@ function App() {
       <header className="site-header">
         <div className="container">
           <h1>Bioinformatics Analysis Platform</h1>
-          <p>Check sequencing quality with FastQC and find similar sequences with BLAST+, in your browser.</p>
+          <p>Check and trim sequencing reads, search sequences with BLAST+ and build phylogenetic trees, in your browser.</p>
           <p><a href="/architecture.html">How it works, what it costs and how it is secured</a></p>
         </div>
       </header>

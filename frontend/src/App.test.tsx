@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
 import JobCard from './components/JobCard';
+import { layout } from './components/TreeResult';
 import { checkFile, Job, mapApiStatusToFrontend } from './services/api';
 
 describe('mapApiStatusToFrontend', () => {
@@ -63,6 +64,42 @@ test('shows BLAST hits and download buttons for a finished job', () => {
   expect(screen.getByText(/Homo sapiens HBB/)).toBeInTheDocument();
   expect(screen.getByText('99.5%')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Download hits/ })).toBeInTheDocument();
+});
+
+test('shows quality before and after trimming', () => {
+  const stage = { reads: 4000, bases: 400000, meanLength: 100, q20: 95, q30: 80.5, gc: 44 };
+  render(<JobCard job={{
+    ...job,
+    analysisType: 'fastp',
+    summary: {
+      tool: 'fastp', before: stage, after: { ...stage, q30: 91.2 },
+      filtered: { lowQuality: 12, tooShort: 3, tooManyN: 0 }, adapterTrimmedReads: 7,
+      qualityBefore: [[1, 35], [2, 30]], qualityAfter: [[1, 35], [2, 34]],
+    },
+  }} />);
+  expect(screen.getByText('80.5%')).toBeInTheDocument();
+  expect(screen.getByText('91.2%')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /before and after trimming/ })).toBeInTheDocument();
+});
+
+test('draws a tree with branch lengths to scale', () => {
+  const tree = {
+    length: 0,
+    children: [
+      { length: 4, name: 'D' },
+      { length: 1, support: 0.95, children: [{ length: 1, name: 'A' }, { length: 2, name: 'B' }] },
+    ],
+  };
+  const [d, a, b] = layout(tree).leaves;
+  expect([d.name, a.name, b.name]).toEqual(['D', 'A', 'B']);
+  expect((d.x - 12) / (a.x - 12)).toBeCloseTo(2);
+  expect(b.y).toBeGreaterThan(a.y);
+
+  render(<JobCard job={{
+    ...job, analysisType: 'phylo', summary: { tool: 'MAFFT and FastTree', sequences: 3, alignmentLength: 1200, tree },
+  }} />);
+  expect(screen.getByRole('img', { name: 'Phylogenetic tree of D, A, B' })).toBeInTheDocument();
+  expect(screen.getByText('95')).toBeInTheDocument();
 });
 
 test('shows why a job failed', () => {

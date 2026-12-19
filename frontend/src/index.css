@@ -69,3 +69,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 table { border-collapse: collapse; width: 100%; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+
+.figure { margin: 0 0 0.5rem; }
+.figure figcaption { font-size: 0.875rem; color: var(--muted); margin-bottom: 0.5rem; }
+.figure svg { display: block; width: 100%; height: auto; }
+.figure text { font-size: 12px; fill: var(--muted); }
+.figure .grid { stroke: var(--line); }
+.figure .before { stroke: #a35a00; stroke-dasharray: 6 4; }
+.figure .after { stroke: var(--accent); }
+.figure .before, .figure .after { fill: none; stroke-width: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.875rem; }
+.legend svg { display: inline-block; width: 28px; height: 8px; vertical-align: middle; margin-right: 0.4rem; }
+.tree svg { min-width: 36rem; }
+.tree path { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.tree text.leaf { font-size: 14px; fill: var(--ink); }

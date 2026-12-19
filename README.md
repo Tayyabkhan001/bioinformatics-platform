@@ -4,7 +4,8 @@
 [![Infrastructure checks](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/infrastructure.yml/badge.svg?branch=master)](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/infrastructure.yml)
 [![Deploy](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/deploy.yml/badge.svg)](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/deploy.yml)
 
-Run **FastQC** and **BLAST+** from a web browser, with no software to install. The platform is fully
+Check and trim sequencing reads, search sequences with BLAST+ and build phylogenetic trees from a web browser,
+with no software to install. The platform is fully
 serverless on AWS, defined in Terraform, and deployed by GitHub Actions without stored AWS keys.
 
 **Live demo:** https://bioinformatics-platform.vercel.app (press **Use a sample file** to try it)
@@ -16,11 +17,16 @@ serverless on AWS, defined in Terraform, and deployed by GitHub Actions without 
 | Analysis | Input | Result |
 |---|---|---|
 | FastQC 0.12.1 | FASTQ, optionally gzipped, up to 10 MB | Quality checks on the page, full HTML report, raw data |
+| fastp | FASTQ, optionally gzipped, up to 10 MB | Trimmed reads, with quality before and after on a chart |
 | BLAST+ 2.15.0 (`blastn`) | Nucleotide FASTA, up to 10 MB | Best matches on the page, alignments, hit table |
+| Phylogenetic tree (MAFFT, then FastTree) | 3 to 50 nucleotide sequences, up to 35,000 bases each | Tree drawn on the page, Newick file, alignment |
 | NCBI fetch | A nucleotide accession such as `NM_000518.5` | Downloads the real record with E-utilities, then runs BLAST |
 
 BLAST searches [14 reference sequences](containers/blast/reference/references.fasta) (viruses, bacterial
 16S rRNA and human genes), not the full NCBI database. That keeps each search fast and cheap.
+
+The sample tree compares the spike gene of [8 coronaviruses](frontend/public/samples/sample_tree.fasta), downloaded
+from NCBI. Trees are rooted at their midpoint.
 
 ## Screenshots
 
@@ -39,7 +45,7 @@ flowchart LR
         L1[Lambda: api]
         Up[(S3 uploads)]
         L2[Lambda: dispatcher]
-        Batch[AWS Batch on Fargate<br/>FastQC / BLAST+ containers]
+        Batch[AWS Batch on Fargate<br/>FastQC, fastp, BLAST+<br/>and tree containers]
         ECR[ECR images]
         Res[(S3 results)]
         EB[EventBridge]
@@ -147,7 +153,7 @@ The sample jobs ran for under 30 seconds each, so small files cost less than thi
 backend/lambda/        Three Lambda functions (Python)
 backend/tests/         Unit tests for the Lambda functions and containers
 scripts/               Load test
-containers/            FastQC and BLAST+ Docker images
+containers/            One Docker image per tool
 frontend/              React website and sample files
 infrastructure/        Terraform: bootstrap (run once) and main (deployed by CI)
 .github/workflows/     CI and deployment
@@ -167,7 +173,7 @@ pip install -r backend/requirements-dev.txt
 pytest backend/tests
 ```
 
-Every push runs the tests, builds both images, runs each tool on the sample files, tests the Terraform limits and runs a security scan.
+Every push runs the tests, builds all images, runs each tool on the sample files, tests the Terraform limits and runs a security scan.
 When CI passes on `master`, the [deploy workflow](.github/workflows/deploy.yml) builds the images and
 applies Terraform. See [infrastructure/README.md](infrastructure/README.md) for the first-time setup.
 
@@ -175,7 +181,7 @@ applies Terraform. See [infrastructure/README.md](infrastructure/README.md) for 
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/jobs` | Create a job and get an upload form: `{"fileName": "reads.fastq", "analysisType": "fastqc"}` |
+| `POST` | `/jobs` | Create a job and get an upload form: `{"fileName": "reads.fastq", "analysisType": "fastqc"}`. Types: `fastqc`, `fastp`, `blast`, `phylo` |
 | `POST` | `/jobs/ncbi` | Fetch from NCBI and run BLAST: `{"accessionId": "NM_000518.5"}` |
 | `GET` | `/jobs/{jobId}` | Status, summary and file list |
 | `GET` | `/jobs/{jobId}/files/{name}` | Short-lived download link |
