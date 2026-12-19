@@ -33,6 +33,15 @@ jobs:
       - name: Read the commit
         run: echo "IMAGE_TAG=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
 
+      - name: Check the repository secrets
+        env:
+          ROLE: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: |
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_-]+$ ]] || { echo "::error::AWS_DEPLOY_ROLE_ARN must be a full role ARN starting with arn:aws:iam::"; failed=1; }
+          [[ "$BUCKET" =~ ^bioplatform-tfstate-[0-9a-f]{8}$ ]] || { echo "::error::TF_STATE_BUCKET must be the state bucket name, bioplatform-tfstate-xxxxxxxx"; failed=1; }
+          [[ -z "$failed" ]]
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
