@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works | Bioinformatics Analysis Platform</title>
+<meta name="description" content="Architecture, load test, cost and security of a serverless bioinformatics platform on AWS.">
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--ink:#17252a;--muted:#5a6b70;--line:#d8e0e1;--accent:#0b6e69}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f7;color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',sans-serif}
+.container{max-width:60rem;margin:0 auto;padding:0 1rem}
+header{background:#0d3b3e;color:#fff;padding:1.75rem 0}
+header p{margin:.35rem 0 0;color:#d4e6e5;max-width:44rem}
+header a{color:#fff}
+h1{font-size:1.75rem;line-height:1.2;margin:.5rem 0 0}
+h2{font-size:1.25rem;margin:2.5rem 0 .75rem}
+main p{max-width:44rem}
+a{color:var(--accent)}
+a:focus-visible{outline:3px solid #e0a526;outline-offset:2px}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:1rem}
+svg{display:block;min-width:46rem;width:100%;height:auto}
+svg text{font-size:15px;font-weight:600;text-anchor:middle;fill:var(--ink)}
+svg .sub{font-size:13px;font-weight:400;fill:var(--muted)}
+svg rect{fill:#fff;stroke:#8fa3a6}
+svg .out rect{stroke-dasharray:5 4}
+svg .main rect{fill:#e3f1f0;stroke:var(--accent);stroke-width:2}
+svg .lines path{fill:none;stroke:#5a6b70;stroke-width:1.5}
+svg .lines .tip,svg .tip{fill:#5a6b70;stroke:none}
+svg circle{fill:var(--accent)}
+svg .step text{fill:#fff;font-size:12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;vertical-align:top;padding:.5rem .75rem .5rem 0;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+thead th{color:var(--muted);font-size:.875rem}
+li{margin:.3rem 0;max-width:44rem}
+.charts{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+.charts img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px}
+footer{margin:3rem 0 2rem;color:var(--muted);font-size:.875rem}
+</style>
+</head>
+<body>
+<header><div class="container">
+<a href="/">Back to the platform</a>
+<h1>How it works</h1>
+<p>A serverless platform on AWS. It scales up when someone starts an analysis and back to zero when the work is done.</p>
+</div></header>
+<main class="container">
+<h2>Architecture</h2>
+<div class="scroll" tabindex="0" aria-label="Architecture diagram">
+<svg viewBox="0 0 950 424" role="img" aria-labelledby="dt dd">
+<title id="dt">How a job moves through the platform</title>
+<desc id="dd">The browser calls API Gateway and a Lambda function, uploads to S3, a second Lambda function submits an AWS Batch job on Fargate, results go to S3, and EventBridge with a third Lambda function records the status in DynamoDB.</desc>
+<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="tip" d="M0 0 8 4 0 8z"/></marker></defs>
+<g class="lines"><path d="M200 142H250" marker-end="url(#tip)"/><g class="step"><circle cx="225" cy="124" r="11"/><text x="225" y="128">1</text></g>
+<path d="M430 142H480" marker-end="url(#tip)"/>
+<path d="M660 142H710" marker-end="url(#tip)"/>
+<path d="M570 110V74" marker-end="url(#tip)"/>
+<path d="M110 174V230" marker-end="url(#tip)"/><g class="step"><circle cx="130" cy="202" r="11"/><text x="130" y="206">2</text></g>
+<path d="M200 262H250" marker-end="url(#tip)"/><g class="step"><circle cx="225" cy="244" r="11"/><text x="225" y="248">3</text></g>
+<path d="M430 262H480" marker-end="url(#tip)"/>
+<path d="M660 262H710" marker-end="url(#tip)"/><g class="step"><circle cx="685" cy="244" r="11"/><text x="685" y="248">4</text></g>
+<path d="M430 382H455V282H480" marker-end="url(#tip)"/>
+<path d="M570 294V350" marker-end="url(#tip)"/><g class="step"><circle cx="590" cy="322" r="11"/><text x="590" y="326">5</text></g>
+<path d="M660 382H710" marker-end="url(#tip)"/>
+<path d="M890 382H925V142H890" marker-end="url(#tip)"/></g>
+<g class="out"><rect x="20" y="110" width="180" height="64" rx="8"/><text x="110" y="138">Browser</text><text class="sub" x="110" y="158">React website</text></g>
+<g class=""><rect x="250" y="110" width="180" height="64" rx="8"/><text x="340" y="138">API Gateway</text><text class="sub" x="340" y="158">10 requests a second</text></g>
+<g class=""><rect x="480" y="110" width="180" height="64" rx="8"/><text x="570" y="138">Lambda: api</text><text class="sub" x="570" y="158">creates the job</text></g>
+<g class=""><rect x="710" y="110" width="180" height="64" rx="8"/><text x="800" y="138">DynamoDB</text><text class="sub" x="800" y="158">job status</text></g>
+<g class="out"><rect x="480" y="10" width="180" height="64" rx="8"/><text x="570" y="38">NCBI</text><text class="sub" x="570" y="58">E-utilities efetch</text></g>
+<g class=""><rect x="20" y="230" width="180" height="64" rx="8"/><text x="110" y="258">S3: uploads</text><text class="sub" x="110" y="278">size limit enforced</text></g>
+<g class=""><rect x="250" y="230" width="180" height="64" rx="8"/><text x="340" y="258">Lambda: dispatcher</text><text class="sub" x="340" y="278">submits the job</text></g>
+<g class="main"><rect x="480" y="230" width="180" height="64" rx="8"/><text x="570" y="258">AWS Batch on Fargate</text><text class="sub" x="570" y="278">2 vCPU limit</text></g>
+<g class=""><rect x="710" y="230" width="180" height="64" rx="8"/><text x="800" y="258">S3: results</text><text class="sub" x="800" y="278">signed downloads</text></g>
+<g class=""><rect x="250" y="350" width="180" height="64" rx="8"/><text x="340" y="378">ECR</text><text class="sub" x="340" y="398">container images</text></g>
+<g class=""><rect x="480" y="350" width="180" height="64" rx="8"/><text x="570" y="378">EventBridge</text><text class="sub" x="570" y="398">job state changes</text></g>
+<g class=""><rect x="710" y="350" width="180" height="64" rx="8"/><text x="800" y="378">Lambda: status</text><text class="sub" x="800" y="398">saves the status</text></g>
+</svg>
+</div>
+<ol>
+<li>The API checks the request, records the job and returns a signed upload form.</li>
+<li>The browser uploads straight to S3, which enforces the size limit itself.</li>
+<li>The new file triggers a function that submits a container job.</li>
+<li>The container checks the file, runs the tool and stores the report.</li>
+<li>Each state change is an event, so nothing has to keep asking AWS Batch for news.</li>
+</ol>
+<h2>Load test: 50 jobs at once</h2>
+<p>A <a href="https://github.com/Tayyabkhan001/bioinformatics-platform/blob/master/scripts/load-test.js">script</a> sent 50 BLAST jobs through the public API on 19 December 2026. The queue absorbed the burst and the 2 vCPU limit held, so a rush of visitors makes people wait longer instead of raising the bill. The test also found a limit to fix next: this new AWS account may run only 10 Lambda functions at once. The website retries those requests by itself.</p>
+<div class="scroll"><table>
+<thead><tr><th>Measure</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Jobs sent at the same moment</td><td>50</td></tr>
+<tr><td>Jobs finished successfully</td><td>50</td></tr>
+<tr><td>Most jobs running at once</td><td>2, the cost limit</td></tr>
+<tr><td>Requests refused by the API rate limit, then accepted on retry</td><td>84</td></tr>
+<tr><td>Requests refused because 10 Lambda functions were already running, then accepted on retry</td><td>57</td></tr>
+<tr><td>Typical time to run one job</td><td>27 seconds</td></tr>
+<tr><td>Wait for a container: first job / last job</td><td>17 seconds / 19 minutes</td></tr>
+<tr><td>Time to finish all 50</td><td>20 minutes</td></tr>
+<tr><td>Estimated cost</td><td>about $0.06</td></tr>
+</tbody></table></div>
+<h2>Cost to run</h2>
+<div class="scroll"><table>
+<thead><tr><th>Item</th><th>Estimate</th></tr></thead>
+<tbody>
+<tr><td>One 5-minute job (1 vCPU, 2 GB memory, public IP)</td><td>about $0.005</td></tr>
+<tr><td>100 of those jobs in a month</td><td>about $0.55</td></tr>
+<tr><td>Container images</td><td>about $0.05 a month</td></tr>
+<tr><td>S3, DynamoDB, Lambda, API Gateway and CloudWatch</td><td>a few cents, mostly inside free allowances</td></tr>
+<tr><td>Servers while nobody uses it</td><td>$0, because there are none</td></tr>
+</tbody></table></div>
+<p>Based on AWS list prices for Sydney in December 2026. There is no NAT Gateway, load balancer or database server. A budget alert warns at $1.50 and $3 a month.</p>
+<h2>Security</h2>
+<ul>
+<li>GitHub deploys with short-lived logins (OIDC). No AWS keys are stored.</li>
+<li>Every component has its own IAM role with exact permissions, and a boundary that limits all of them.</li>
+<li>Storage is private. Uploads and downloads use links that expire.</li>
+<li>Throttling, file size limits and a daily job limit stop one visitor from running up a bill.</li>
+<li>Each change must pass tests that check these limits, and a security scan, before it is deployed.</li>
+</ul>
+<p>The <a href="https://github.com/Tayyabkhan001/bioinformatics-platform#security">README has the threat model</a>.</p>
+<h2>Monitoring</h2>
+<p>Charts from the CloudWatch dashboard, taken during the load test. The short spike of 4xx and 5xx errors is the two limits in the table refusing requests, which then succeeded on retry.</p>
+<div class="charts">
+<img src="/architecture/jobs.png" width="720" height="320" loading="lazy" alt="Jobs submitted, succeeded and failed per minute">
+<img src="/architecture/duration.png" width="720" height="320" loading="lazy" alt="Average analysis time in seconds">
+<img src="/architecture/api.png" width="720" height="320" loading="lazy" alt="API requests and errors per minute">
+<img src="/architecture/lambda.png" width="720" height="320" loading="lazy" alt="95th percentile Lambda duration">
+</div>
+<footer>Built by Tayyab ur Rahman Khan. <a href="https://github.com/Tayyabkhan001/bioinformatics-platform">Source code</a></footer>
+</main>
+</body>
+</html>

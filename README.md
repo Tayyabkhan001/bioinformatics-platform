@@ -1,11 +1,15 @@
 # Bioinformatics Analysis Platform
 
 [![CI](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/ci.yml)
+[![Infrastructure checks](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/infrastructure.yml/badge.svg?branch=master)](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/infrastructure.yml)
+[![Deploy](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/deploy.yml/badge.svg)](https://github.com/Tayyabkhan001/bioinformatics-platform/actions/workflows/deploy.yml)
 
 Run **FastQC** and **BLAST+** from a web browser, with no software to install. The platform is fully
 serverless on AWS, defined in Terraform, and deployed by GitHub Actions without stored AWS keys.
 
 **Live demo:** https://bioinformatics-platform.vercel.app (press **Use a sample file** to try it)
+
+**How it works:** https://bioinformatics-platform.vercel.app/architecture.html
 
 ## What it does
 
@@ -75,6 +79,45 @@ flowchart LR
 | One IAM role per component, with a permissions boundary | A bug in one part cannot reach the rest of the account |
 | GitHub OIDC for deployment | No long-lived AWS keys exist in GitHub |
 
+## Load test
+
+A [script](scripts/load-test.js) sent 50 BLAST jobs through the public API on 19 December 2026. The queue absorbed the burst and the 2 vCPU limit held, so a rush of visitors makes people wait longer instead of raising the bill. The test also found a limit to fix next: this new AWS account may run only 10 Lambda
+functions at once. The website retries those requests by itself.
+
+| Measure | Result |
+|---|---|
+| Jobs sent at the same moment | 50 |
+| Jobs finished successfully | 50 |
+| Most jobs running at once | 2, the cost limit |
+| Requests refused by the API rate limit, then accepted on retry | 84 |
+| Requests refused because 10 Lambda functions were already running, then accepted on retry | 57 |
+| Typical time to run one job | 27 seconds |
+| Wait for a container: first job / last job | 17 seconds / 19 minutes |
+| Time to finish all 50 | 20 minutes |
+| Estimated cost | about $0.06 |
+
+![Jobs per minute during the load test](frontend/public/architecture/jobs.png)
+
+More charts are on the [architecture page](https://bioinformatics-platform.vercel.app/architecture.html).
+
+## Security
+
+| Threat | Protection |
+|---|---|
+| Stolen deployment keys | There are none. GitHub gets a short-lived login through OIDC, and AWS accepts it only from this repository's `production` environment |
+| A compromised pipeline gives itself more access | It can only create roles that carry a fixed permissions boundary |
+| A bug in one component | Each Lambda function and container has its own IAM role, with exact actions on its own data |
+| A visitor runs up the bill | API throttling, 10 MB uploads, 100 jobs a day, 2 vCPUs in total, a 10-minute timeout and a budget alert |
+| A harmful file name or file | File names never reach a command line. Containers check the file first, run as a normal user and accept no incoming connections |
+| Someone reads another visitor's results | Job IDs are random UUIDs, buckets are private, and links expire after 15 minutes |
+| A later change removes a limit | [Terraform tests](infrastructure/main/tests/guardrails.tftest.hcl) fail the build |
+
+CI also runs a [Checkov](https://www.checkov.io) security scan. Each check that is skipped has its reason in
+[.checkov.yaml](.checkov.yaml).
+
+**Known limits:** there is no login, so anyone with a job ID can see that job. One visitor could also use up the
+daily job limit for everyone. A version for real patient data would need user accounts and limits per user.
+
 ## Limits for a public demo
 
 - API: 10 requests per second, bursts of 20
@@ -103,6 +146,7 @@ The sample jobs ran for under 30 seconds each, so small files cost less than thi
 ```
 backend/lambda/        Three Lambda functions (Python)
 backend/tests/         Unit tests for the Lambda functions and containers
+scripts/               Load test
 containers/            FastQC and BLAST+ Docker images
 frontend/              React website and sample files
 infrastructure/        Terraform: bootstrap (run once) and main (deployed by CI)
@@ -123,7 +167,7 @@ pip install -r backend/requirements-dev.txt
 pytest backend/tests
 ```
 
-Every push runs the tests, builds both images, runs each tool on the sample files and validates Terraform.
+Every push runs the tests, builds both images, runs each tool on the sample files, tests the Terraform limits and runs a security scan.
 When CI passes on `master`, the [deploy workflow](.github/workflows/deploy.yml) builds the images and
 applies Terraform. See [infrastructure/README.md](infrastructure/README.md) for the first-time setup.
 

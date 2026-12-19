@@ -89,10 +89,25 @@ const friendly = (error: unknown): Error => {
   return new Error('Something went wrong. Please try again.');
 };
 
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Tries again when the API is briefly too busy. A message from our own API, such as the daily limit, is final. */
+async function post<T>(path: string, body: object): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return (await client.post<T>(path, body)).data;
+    } catch (error) {
+      const response = axios.isAxiosError(error) ? error.response : undefined;
+      const busy = response !== undefined && [429, 503].includes(response.status) && !response.data?.error;
+      if (!busy || attempt >= 4) throw error;
+      await wait(500 * 2 ** attempt * (0.5 + Math.random()));
+    }
+  }
+}
+
 export async function uploadFile(file: File, analysisType: AnalysisType): Promise<Job> {
   try {
-    const { data } = await client.post<UploadJob>('/jobs', { fileName: file.name, analysisType });
-    const { upload, ...job } = data;
+    const { upload, ...job } = await post<UploadJob>('/jobs', { fileName: file.name, analysisType });
     const form = new FormData();
     Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
     form.append('file', file); // S3 needs the file to be the last field
@@ -105,7 +120,7 @@ export async function uploadFile(file: File, analysisType: AnalysisType): Promis
 
 export async function fetchFromNCBI(accessionId: string): Promise<Job> {
   try {
-    return (await client.post<Job>('/jobs/ncbi', { accessionId })).data;
+    return await post<Job>('/jobs/ncbi', { accessionId });
   } catch (error) {
     throw friendly(error);
   }

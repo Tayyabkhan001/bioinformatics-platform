@@ -71,6 +71,7 @@ function App() {
         <div className="container">
           <h1>Bioinformatics Analysis Platform</h1>
           <p>Check sequencing quality with FastQC and find similar sequences with BLAST+, in your browser.</p>
+          <p><a href="/architecture.html">How it works, what it costs and how it is secured</a></p>
         </div>
       </header>
 
@@ -94,7 +95,7 @@ function App() {
 
       <footer className="container site-footer">
         Files and results are deleted after 7 days. Please do not upload private or patient data.{' '}
-        <a href={REPO_URL}>Source code and architecture</a>
+        <a href="/architecture.html">How it works</a> · <a href={REPO_URL}>Source code</a>
       </footer>
     </>
   );

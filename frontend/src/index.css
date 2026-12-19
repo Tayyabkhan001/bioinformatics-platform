@@ -27,6 +27,7 @@ h3 { font-size: 1rem; overflow-wrap: anywhere; }
 .container { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0 1rem; }
 .site-header { background: #0d3b3e; color: #fff; padding: 1.75rem 0; }
 .site-header p { margin-top: 0.35rem; color: #d4e6e5; }
+.site-header a { color: #fff; }
 .site-footer { margin-top: 3rem; padding-bottom: 2rem; color: var(--muted); font-size: 0.875rem; }
 a { color: var(--accent); }
 
