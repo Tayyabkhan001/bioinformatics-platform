@@ -12,6 +12,8 @@ from pathlib import Path
 
 EXIT_INVALID_INPUT = 65
 MAX_POINTS = 150
+# fastp cannot detect adapters by itself in small files, so it gets the common Illumina ones.
+ADAPTERS = Path(__file__).with_name("adapters.fasta")
 
 
 def looks_like_fastq(path):
@@ -32,7 +34,7 @@ def trim(source, output):
     subprocess.run(
         ["fastp", "--in1", str(source), "--out1", str(output / "trimmed_reads.fastq.gz"),
          "--json", str(output / "fastp.json"), "--html", str(output / "fastp_report.html"),
-         "--cut_tail", "--cut_mean_quality", "20", "--length_required", "30", "--thread", "1"],
+         "--adapter_fasta", str(ADAPTERS), "--cut_tail", "--cut_mean_quality", "20", "--length_required", "30", "--thread", "1"],
         check=True, stdout=subprocess.DEVNULL,
     )
     # The report loads its chart library from the web. Browsers block that on a secure page unless it is HTTPS.

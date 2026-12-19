@@ -6,7 +6,7 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir "boto3>=1.35,<2"
 
-COPY run_fastp.py /app/run_fastp.py
+COPY run_fastp.py adapters.fasta /app/
 RUN useradd --create-home runner
 USER runner
 RUN fastp --version

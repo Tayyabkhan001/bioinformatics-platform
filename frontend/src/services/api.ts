@@ -90,7 +90,7 @@ export const ANALYSES: Record<AnalysisType, { name: string; task: string; types:
   },
   fastp: {
     name: 'fastp', task: 'trim FASTQ reads', types: FASTQ, sample: 'sample_untrimmed.fastq',
-    hint: 'Cuts low-quality ends and adapters, and shows the quality before and after. The sample has simulated reads.',
+    hint: 'Cuts low-quality ends and common Illumina adapters, and shows the quality before and after. The sample has simulated reads.',
   },
   blast: {
     name: 'BLAST', task: 'search a FASTA sequence', types: FASTA, sample: 'sample_sequences.fasta',
