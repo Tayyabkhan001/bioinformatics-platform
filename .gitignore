@@ -16,3 +16,12 @@ __pycache__/
 .vscode/
 *.lnk
 .DS_Store
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfbackend
+*.tfplan
+infrastructure/main/build/
