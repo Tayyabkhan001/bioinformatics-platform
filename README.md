@@ -34,6 +34,10 @@ from NCBI. Trees are rooted at their midpoint.
 |---|---|
 | ![Upload form and NCBI fetch](docs/screenshots/home.jpg) | ![BLAST matches and FastQC checks](docs/screenshots/results.jpg) |
 
+| Phylogenetic tree | Read trimming |
+|---|---|
+| ![Spike gene tree of 8 coronaviruses](docs/screenshots/tree.jpg) | ![Read quality before and after trimming](docs/screenshots/trimming.jpg) |
+
 ## Architecture
 
 ```mermaid
