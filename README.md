@@ -18,6 +18,12 @@ serverless on AWS, defined in Terraform, and deployed by GitHub Actions without 
 BLAST searches [14 reference sequences](containers/blast/reference/references.fasta) (viruses, bacterial
 16S rRNA and human genes), not the full NCBI database. That keeps each search fast and cheap.
 
+## Screenshots
+
+| Start an analysis | Results |
+|---|---|
+| ![Upload form and NCBI fetch](docs/screenshots/home.jpg) | ![BLAST matches and FastQC checks](docs/screenshots/results.jpg) |
+
 ## Architecture
 
 ```mermaid
@@ -82,12 +88,13 @@ Please do not upload private or patient data.
 ## Cost to run
 
 Estimates use AWS list prices for Sydney in December 2026 and assume 5-minute jobs.
+The sample jobs ran for under 30 seconds each, so small files cost less than this.
 
 | Item | Cost |
 |---|---|
 | One job (1 vCPU, 2 GB, public IP) | about $0.005 |
 | 100 jobs a month | about $0.55 |
-| Container images | $0.10 per GB a month |
+| Container images (about 0.3 GB per version, two kept) | about $0.05 a month |
 | S3, DynamoDB, Lambda, API Gateway, CloudWatch | a few cents, mostly inside free allowances |
 | **Nobody uses it** | **storage only** |
 
