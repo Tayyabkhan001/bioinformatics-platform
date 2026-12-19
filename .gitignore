@@ -1,0 +1,18 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+backend/config.json
+
+# Build artifacts
+backend/lambda/lambda_function.py
+*.zip
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editors and OS
+.idea/
+.vscode/
+*.lnk
+.DS_Store
