@@ -78,6 +78,8 @@ th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .figure .before { stroke: #a35a00; stroke-dasharray: 6 4; }
 .figure .after { stroke: var(--accent); }
 .figure .before, .figure .after { fill: none; stroke-width: 2; }
+/* The quality chart shrinks to fit a phone, so its labels need a larger font to stay readable. */
+@media (max-width: 40rem) { .quality svg text { font-size: 22px; } }
 .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 0.875rem; }
 .legend svg { display: inline-block; width: 28px; height: 8px; vertical-align: middle; margin-right: 0.4rem; }
 .tree svg { min-width: 36rem; }

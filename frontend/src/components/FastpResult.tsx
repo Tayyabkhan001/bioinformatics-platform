@@ -34,9 +34,9 @@ const FastpResult: React.FC<{ summary: FastpSummary }> = ({ summary }) => (
 );
 
 const WIDTH = 720;
-const HEIGHT = 240;
+const HEIGHT = 264;
 const LEFT = 36;
-const BOTTOM = 36;
+const BOTTOM = 60;
 const TOP = 10;
 const MAX_QUALITY = 42;
 
@@ -47,7 +47,7 @@ const QualityChart: React.FC<{ before: QualityCurve; after: QualityCurve }> = ({
   const line = (curve: QualityCurve) => curve.map(([position, quality]) => `${x(position)},${y(quality)}`).join(' ');
 
   return (
-    <figure className="figure">
+    <figure className="figure quality">
       <figcaption>Mean quality at each position in the read. Higher is better.</figcaption>
       <div className="legend">
         <span><svg viewBox="0 0 28 8" aria-hidden="true"><path className="before" d="M0 4H28" /></svg>Before trimming</span>
@@ -61,7 +61,14 @@ const QualityChart: React.FC<{ before: QualityCurve; after: QualityCurve }> = ({
           </g>
         ))}
         {Array.from(new Set([1, Math.round(last / 2), last])).map(position => (
-          <text key={position} x={x(position)} y={HEIGHT - BOTTOM + 16} textAnchor="middle">{position}</text>
+          <text
+            key={position}
+            x={x(position)}
+            y={HEIGHT - BOTTOM + 22}
+            textAnchor={position === 1 ? 'start' : position === last ? 'end' : 'middle'}
+          >
+            {position}
+          </text>
         ))}
         <text x={(LEFT + WIDTH) / 2} y={HEIGHT - 4} textAnchor="middle">Position in the read (bases)</text>
         <polyline className="before" points={line(before)} />
