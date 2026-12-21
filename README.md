@@ -8,9 +8,11 @@ Check and trim sequencing reads, search sequences with BLAST+ and build phylogen
 with no software to install. The platform is fully
 serverless on AWS, defined in Terraform, and deployed by GitHub Actions without stored AWS keys.
 
-**Live demo:** https://bioinformatics-platform.vercel.app (press **Use a sample file** to try it)
+**Live demo:** https://d3by1gx37gno62.cloudfront.net (press **Use a sample file** to try it)
 
-**How it works:** https://bioinformatics-platform.vercel.app/architecture.html
+The same site also runs at https://bioinformatics-platform.vercel.app
+
+**How it works:** https://d3by1gx37gno62.cloudfront.net/architecture.html
 
 ## What it does
 
@@ -108,7 +110,7 @@ functions at once. The website retries those requests by itself.
 
 ![Jobs per minute during the load test](frontend/public/architecture/jobs.png)
 
-More charts are on the [architecture page](https://bioinformatics-platform.vercel.app/architecture.html).
+More charts are on the [architecture page](https://d3by1gx37gno62.cloudfront.net/architecture.html).
 
 ## Security
 
