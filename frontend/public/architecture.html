@@ -117,6 +117,7 @@ footer{margin:3rem 0 2rem;color:var(--muted);font-size:.875rem}
 <li>GitHub deploys with short-lived logins (OIDC). No AWS keys are stored.</li>
 <li>Every component has its own IAM role with exact permissions, and a boundary that limits all of them.</li>
 <li>Storage is private. Uploads and downloads use links that expire.</li>
+<li>The website is served by CloudFront over HTTPS, from a private S3 bucket that only CloudFront can read.</li>
 <li>Throttling, file size limits and a daily job limit stop one visitor from running up a bill.</li>
 <li>Each change must pass tests that check these limits, and a security scan, before it is deployed.</li>
 </ul>
