@@ -20,9 +20,9 @@ variable "extra_web_origins" {
 }
 
 variable "enable_cloudfront" {
-  description = "Turn on after AWS Support has verified the account for CloudFront. Until then Vercel serves the site."
+  description = "Serve the website from CloudFront. The Vercel copy keeps working either way."
   type        = bool
-  default     = false
+  default     = true
 }
 
 # --- Limits that keep a public demo cheap and safe ---
